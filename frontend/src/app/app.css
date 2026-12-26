@@ -26,6 +26,9 @@
   /* Around what the camera sees, in both themes. */
   --color-camera: #000000;
   --color-on-camera: #ffffff;
+  /* An invoice, which is printed, in both themes. */
+  --color-paper: #ffffff;
+  --color-on-paper: #000000;
   /* To tell the options of a menu apart at a glance. */
   --color-violet: #7341c4;
   --color-blue: #1d66c9;

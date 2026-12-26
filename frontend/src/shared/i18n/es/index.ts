@@ -4,6 +4,7 @@ import { devices } from './devices'
 import { errors } from './errors'
 import { home } from './home'
 import { inventory } from './inventory'
+import { invoices } from './invoices'
 import { keyboard } from './keyboard'
 import { logs } from './logs'
 import { merge } from './merge'
@@ -22,6 +23,7 @@ export const es = {
   errors,
   home,
   inventory,
+  invoices,
   keyboard,
   logs,
   merge,

@@ -78,6 +78,12 @@ export interface RepairResponse {
    */
   isEmpty: boolean;
 }
+export interface RestoreResponse {
+  /**
+   * MissingPhotos is how many products are left without theirs, because they are not beside the copy.
+   */
+  missingPhotos: number /* int */;
+}
 export interface RestoreInput {
   folder: string;
   /**
@@ -135,11 +141,21 @@ Run `wails3 task generate` after changing it.
  */
 export const ErrorCodeAddressInvalid = "address_invalid";
 export const ErrorCodeAlreadySettled = "already_settled";
+export const ErrorCodeArcaCertificate = "arca_certificate";
+export const ErrorCodeArcaClock = "arca_clock";
+export const ErrorCodeArcaLoggedIn = "arca_logged_in";
+export const ErrorCodeArcaNotLinked = "arca_not_linked";
+export const ErrorCodeArcaOffline = "arca_offline";
+export const ErrorCodeArcaRefused = "arca_refused";
+export const ErrorCodeArcaUnavailable = "arca_unavailable";
 export const ErrorCodeBarcodeTaken = "barcode_taken";
+export const ErrorCodeCertificateInvalid = "certificate_invalid";
+export const ErrorCodeCertificateOther = "certificate_other";
 export const ErrorCodeCodeExpired = "code_expired";
 export const ErrorCodeCodeWrong = "code_wrong";
 export const ErrorCodeCopyNewer = "copy_newer";
 export const ErrorCodeCopyUnusable = "copy_unusable";
+export const ErrorCodeCustomerUnidentified = "customer_unidentified";
 export const ErrorCodeDatabaseDamaged = "database_damaged";
 export const ErrorCodeDatabaseUnavailable = "database_unavailable";
 export const ErrorCodeDeviceBusy = "device_busy";
@@ -153,15 +169,21 @@ export const ErrorCodeFolderNotWritable = "folder_not_writable";
 export const ErrorCodeInternal = "internal";
 export const ErrorCodeInternetUnavailable = "internet_unavailable";
 export const ErrorCodeInvalidRequest = "invalid_request";
+export const ErrorCodeInvoiceEmpty = "invoice_empty";
+export const ErrorCodeInvoiceNotReady = "invoice_not_ready";
+export const ErrorCodeInvoiceSent = "invoice_sent";
 export const ErrorCodeLimitReached = "limit_reached";
 export const ErrorCodeLogsUnavailable = "logs_unavailable";
 export const ErrorCodeNameTaken = "name_taken";
 export const ErrorCodeNotFound = "not_found";
 export const ErrorCodeOtherNetwork = "other_network";
+export const ErrorCodePointTaken = "point_taken";
+export const ErrorCodeSaleCancelled = "sale_cancelled";
 export const ErrorCodeSaleExists = "sale_exists";
 export const ErrorCodeVariableCycle = "variable_cycle";
+export const ErrorCodeVATUnknown = "vat_unknown";
 export const ErrorCodeVersionsDiffer = "versions_differ";
-export type ErrorCode = typeof ErrorCodeAddressInvalid | typeof ErrorCodeAlreadySettled | typeof ErrorCodeBarcodeTaken | typeof ErrorCodeCodeExpired | typeof ErrorCodeCodeWrong | typeof ErrorCodeCopyNewer | typeof ErrorCodeCopyUnusable | typeof ErrorCodeDatabaseDamaged | typeof ErrorCodeDatabaseUnavailable | typeof ErrorCodeDeviceBusy | typeof ErrorCodeDeviceLocked | typeof ErrorCodeDeviceNotCopied | typeof ErrorCodeDeviceNotFound | typeof ErrorCodeDeviceNotReady | typeof ErrorCodeDiskFull | typeof ErrorCodeFolderNotFound | typeof ErrorCodeFolderNotWritable | typeof ErrorCodeInternal | typeof ErrorCodeInternetUnavailable | typeof ErrorCodeInvalidRequest | typeof ErrorCodeLimitReached | typeof ErrorCodeLogsUnavailable | typeof ErrorCodeNameTaken | typeof ErrorCodeNotFound | typeof ErrorCodeOtherNetwork | typeof ErrorCodeSaleExists | typeof ErrorCodeVariableCycle | typeof ErrorCodeVersionsDiffer;
+export type ErrorCode = typeof ErrorCodeAddressInvalid | typeof ErrorCodeAlreadySettled | typeof ErrorCodeArcaCertificate | typeof ErrorCodeArcaClock | typeof ErrorCodeArcaLoggedIn | typeof ErrorCodeArcaNotLinked | typeof ErrorCodeArcaOffline | typeof ErrorCodeArcaRefused | typeof ErrorCodeArcaUnavailable | typeof ErrorCodeBarcodeTaken | typeof ErrorCodeCertificateInvalid | typeof ErrorCodeCertificateOther | typeof ErrorCodeCodeExpired | typeof ErrorCodeCodeWrong | typeof ErrorCodeCopyNewer | typeof ErrorCodeCopyUnusable | typeof ErrorCodeCustomerUnidentified | typeof ErrorCodeDatabaseDamaged | typeof ErrorCodeDatabaseUnavailable | typeof ErrorCodeDeviceBusy | typeof ErrorCodeDeviceLocked | typeof ErrorCodeDeviceNotCopied | typeof ErrorCodeDeviceNotFound | typeof ErrorCodeDeviceNotReady | typeof ErrorCodeDiskFull | typeof ErrorCodeFolderNotFound | typeof ErrorCodeFolderNotWritable | typeof ErrorCodeInternal | typeof ErrorCodeInternetUnavailable | typeof ErrorCodeInvalidRequest | typeof ErrorCodeInvoiceEmpty | typeof ErrorCodeInvoiceNotReady | typeof ErrorCodeInvoiceSent | typeof ErrorCodeLimitReached | typeof ErrorCodeLogsUnavailable | typeof ErrorCodeNameTaken | typeof ErrorCodeNotFound | typeof ErrorCodeOtherNetwork | typeof ErrorCodePointTaken | typeof ErrorCodeSaleCancelled | typeof ErrorCodeSaleExists | typeof ErrorCodeVariableCycle | typeof ErrorCodeVATUnknown | typeof ErrorCodeVersionsDiffer;
 /**
  * ErrorResponse is the body of every response that is not a success.
  */
@@ -279,6 +301,304 @@ export type FormulaErrorCode = typeof FormulaErrorCodeEmpty | typeof FormulaErro
 
 export interface HealthResponse {
   status: string;
+}
+
+//////////
+// source: invoices.go
+
+/**
+ * InvoicesResponse has the last invoices, one page at a time, and those that need somebody.
+ */
+export interface InvoicesResponse {
+  /**
+   * ToCheck is empty except in the first page.
+   */
+  toCheck: InvoiceSummary[];
+  /**
+   * Invoices start with the last one.
+   */
+  invoices: InvoiceSummary[];
+  /**
+   * Page is the page returned: the last one if the request went past it.
+   */
+  page: number /* int64 */;
+  pageCount: number /* int64 */;
+}
+/**
+ * SaleInvoicesResponse has the invoices of a sale, the last one first.
+ */
+export interface SaleInvoicesResponse {
+  invoices: InvoiceSummary[];
+}
+/**
+ * InvoiceOverview is how the invoices are, in the environment of ARCA that this PC uses.
+ */
+export interface InvoiceOverview {
+  /**
+   * IsReady tells whether this PC can invoice.
+   */
+  isReady: boolean;
+  /**
+   * IsTest tells that what this PC invoices is worth nothing.
+   */
+  isTest: boolean;
+  /**
+   * PendingCount is of all the PCs. PendingSince is when the oldest one was asked for, or null.
+   */
+  pendingCount: number /* int64 */;
+  pendingSince: string | null;
+  toCheckCount: number /* int64 */;
+  /**
+   * CertificateEndsAt is null if there is no certificate.
+   */
+  certificateEndsAt: string | null;
+  /**
+   * Problem is why this PC could not send its invoices, or null.
+   */
+  problem: InvoiceProblem | null;
+}
+/**
+ * InvoiceProblem is why ARCA did not do something.
+ */
+export interface InvoiceProblem {
+  /**
+   * Code says it as in an error.
+   */
+  code: ErrorCode;
+  /**
+   * Detail is what ARCA said, in Spanish. It can be empty.
+   */
+  detail: string;
+}
+/**
+ * InvoiceStatusPending means that ARCA did not answer yet.
+ */
+export const InvoiceStatusPending = "pending";
+export const InvoiceStatusAuthorized = "authorized";
+export const InvoiceStatusRejected = "rejected";
+export const InvoiceStatusDiscarded = "discarded";
+export type InvoiceStatus = typeof InvoiceStatusPending | typeof InvoiceStatusAuthorized | typeof InvoiceStatusRejected | typeof InvoiceStatusDiscarded;
+export const InvoiceNeedNothing = "";
+/**
+ * InvoiceNeedRetry means that it was rejected, and there is no other one.
+ */
+export const InvoiceNeedRetry = "retry";
+/**
+ * InvoiceNeedCredit means that its sale was cancelled, but there is no credit note.
+ */
+export const InvoiceNeedCredit = "credit";
+export type InvoiceNeed = typeof InvoiceNeedNothing | typeof InvoiceNeedRetry | typeof InvoiceNeedCredit;
+/**
+ * InvoiceSummary is what it takes to tell an invoice, or a credit note, from the others.
+ */
+export interface InvoiceSummary {
+  id: string;
+  saleId: string;
+  /**
+   * Ticket is that of the sale. It is empty if the sale is not in this PC.
+   */
+  ticket: string;
+  isTest: boolean;
+  /**
+   * Letter is A, B or C.
+   */
+  letter: string;
+  isCredit: boolean;
+  /**
+   * Number is as in "00005-00000012". It is empty until ARCA authorizes it.
+   */
+  number: string;
+  requestedAt: string;
+  receiver: string;
+  totalCents: number /* int64 */;
+  status: InvoiceStatus;
+  needs: InvoiceNeed;
+  /**
+   * Notes are what ARCA said about it, in Spanish.
+   */
+  notes: string[];
+  /**
+   * CanDiscard tells that it was not sent yet.
+   */
+  canDiscard: boolean;
+  /**
+   * DeviceName is the PC that has to send it, if it is another one. It is empty if it is this one, or if it has no name.
+   */
+  deviceName: string;
+  isHere: boolean;
+}
+/**
+ * Invoice is all that one says.
+ */
+export interface Invoice extends InvoiceSummary {
+  /**
+   * TypeCode is the number that ARCA gives to its type, as in "06".
+   */
+  typeCode: string;
+  /**
+   * Day is a date, as in "2026-12-25". It is empty until ARCA is asked about it.
+   */
+  day: string;
+  issuer: InvoiceIssuer;
+  customer: InvoiceCustomer;
+  items: InvoiceItem[];
+  /**
+   * NetCents and ExemptCents, with the IVA, are what the total adds up to.
+   */
+  netCents: number /* int64 */;
+  exemptCents: number /* int64 */;
+  vat: InvoiceVAT[];
+  /**
+   * Credited is the invoice that a credit note undoes, as in "B 00005-00000012". It is empty in the others.
+   */
+  credited: string;
+  /**
+   * CAE is empty unless it is authorized, and CAEDue is until when it is valid.
+   */
+  cae: string;
+  caeDue: string;
+  /**
+   * QR is null unless it is authorized.
+   */
+  qr: QRCode | null;
+}
+export interface InvoiceItem {
+  name: string;
+  quantity: number /* int64 */;
+  /**
+   * PriceCents is that of each unit, with its IVA.
+   */
+  priceCents: number /* int64 */;
+  /**
+   * VATBasisPoints is -1 if it is exempt, and in an invoice C.
+   */
+  vatBasisPoints: number /* int64 */;
+}
+/**
+ * InvoiceVAT is the IVA of what was sold with one rate.
+ */
+export interface InvoiceVAT {
+  basisPoints: number /* int64 */;
+  netCents: number /* int64 */;
+  cents: number /* int64 */;
+}
+/**
+ * QRCode is a drawing for an SVG, in which each module measures 1.
+ */
+export interface QRCode {
+  size: number /* int */;
+  path: string;
+}
+/**
+ * IssuerConditionUnknown is that of a shop that has not said it yet.
+ */
+export const IssuerConditionUnknown = "";
+export const IssuerConditionMonotributo = "monotributo";
+/**
+ * IssuerConditionRegistered is a responsable inscripto.
+ */
+export const IssuerConditionRegistered = "registered";
+export type IssuerCondition = typeof IssuerConditionUnknown | typeof IssuerConditionMonotributo | typeof IssuerConditionRegistered;
+/**
+ * InvoiceIssuer is who invoices.
+ */
+export interface InvoiceIssuer {
+  condition: IssuerCondition;
+  /**
+   * CUIT has 11 digits.
+   */
+  cuit: string;
+  name: string;
+  address: string;
+  grossIncome: string;
+  /**
+   * StartedOn is a date, as in "2026-12-25".
+   */
+  startedOn: string;
+}
+/**
+ * InvoiceCustomer is who an invoice is for.
+ */
+export interface InvoiceCustomer {
+  /**
+   * DocType is that of ARCA: 80 is a CUIT, 96 a DNI, and 99 nobody in particular.
+   */
+  docType: number /* int64 */;
+  docNumber: number /* int64 */;
+  /**
+   * Condition is that of ARCA: 1 is a responsable inscripto, 4 exempt, 5 a final consumer, and 6 a monotributista.
+   */
+  condition: number /* int64 */;
+  name: string;
+  address: string;
+}
+/**
+ * InvoiceSettings are the same in every PC of the shop.
+ */
+export interface InvoiceSettings extends InvoiceIssuer {
+  /**
+   * IdentifyFromCents is from which total on a final consumer has to say who they are.
+   */
+  identifyFromCents: number /* int64 */;
+  /**
+   * DefaultVATBasisPoints is that of what was sold without one in its price, or -1 if it is exempt.
+   */
+  defaultVatBasisPoints: number /* int64 */;
+}
+/**
+ * InvoiceAccessResponse is what lets this PC invoice. The key is never here.
+ */
+export interface InvoiceAccessResponse {
+  /**
+   * IsTest tells which one this PC uses.
+   */
+  isTest: boolean;
+  test: InvoiceAccess;
+  production: InvoiceAccess;
+}
+export interface InvoiceAccess {
+  /**
+   * CertificateEndsAt is null if there is no certificate.
+   */
+  certificateEndsAt: string | null;
+  /**
+   * PointOfSale is 0 until somebody says it.
+   */
+  pointOfSale: number /* int64 */;
+}
+/**
+ * InvoiceEnvironmentInput chooses where this PC invoices.
+ */
+export interface InvoiceEnvironmentInput {
+  isTest: boolean;
+}
+/**
+ * InvoiceCertificateRequest is the file that ARCA asks for to make a certificate.
+ */
+export interface InvoiceCertificateRequest {
+  content: string;
+}
+/**
+ * InvoiceCertificateInput is the file that ARCA gives.
+ */
+export interface InvoiceCertificateInput {
+  content: string;
+}
+export interface InvoicePointInput {
+  pointOfSale: number /* int64 */;
+}
+/**
+ * InvoiceCheckResponse is what ARCA answered to this PC.
+ */
+export interface InvoiceCheckResponse {
+  /**
+   * Problem is null if this PC can invoice.
+   */
+  problem: InvoiceProblem | null;
+  /**
+   * PointsOfSale are those that there are for a program. There can be none in the environment for tests.
+   */
+  pointsOfSale: number /* int64 */[];
 }
 
 //////////

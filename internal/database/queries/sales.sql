@@ -55,9 +55,9 @@ UPDATE sales SET cancelled_at = ? WHERE id = ?;
 
 -- name: GetLastEventOfSale :one
 -- The last of those that say what a sale sold. There is only one unless the screen asked again after
--- restoring an old copy, so there is no index for this.
+-- restoring an old copy.
 SELECT run_id, number FROM events
-WHERE type = 'sale_made' AND data ->> '$.id' = CAST(sqlc.arg(id) AS TEXT)
+WHERE type = 'sale_made' AND CAST(data ->> '$.id' AS TEXT) = CAST(sqlc.arg(id) AS TEXT)
 ORDER BY occurred_at DESC, run_id DESC, number DESC
 LIMIT 1;
 

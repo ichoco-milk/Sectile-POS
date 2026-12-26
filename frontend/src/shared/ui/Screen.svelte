@@ -22,10 +22,13 @@
   let { title, backHref, onback, isForm, hasOwnScroll = false, search, actions, children }: Props = $props()
 </script>
 
-<div class="flex h-dvh flex-col">
-  <TitleBar {title} {backHref} {onback} {isForm} {search} {actions} />
-  <div class="min-h-0 flex-1 overflow-y-auto">
-    <div class={['flex flex-col gap-5 p-6', hasOwnScroll ? 'h-full' : 'min-h-full']}>
+<!-- On paper there is neither a window nor something to scroll. -->
+<div class="flex h-dvh flex-col print:block print:h-auto">
+  <div class="contents print:hidden">
+    <TitleBar {title} {backHref} {onback} {isForm} {search} {actions} />
+  </div>
+  <div class="min-h-0 flex-1 overflow-y-auto print:overflow-visible">
+    <div class={['flex flex-col gap-5 p-6 print:block print:p-0', hasOwnScroll ? 'h-full' : 'min-h-full']}>
       {@render children()}
     </div>
   </div>

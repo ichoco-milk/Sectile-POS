@@ -16,13 +16,15 @@ import (
 	"unicode"
 
 	"pos/internal/database"
+	"pos/internal/photos"
 	"pos/internal/store"
 )
 
 // keptDays bounds the folder, since each copy is as large as the data.
 const keptDays = 14
 
-// Copy is a file with all the data that there was in a PC.
+// Copy is a file with all the data that there was in a PC, but the photos, which are beside it. Those from before December 2026
+// have them inside.
 type Copy struct {
 	Name string
 	// PC is the name of the one that made it.
@@ -109,6 +111,13 @@ func (k *Keeper) copyTo(ctx context.Context, db *sql.DB, folder string, position
 	if err := database.Copy(ctx, db, local); err != nil {
 		return err
 	}
+	// The photos go first, so that no copy is ever there without its own.
+	if err := k.savePhotos(ctx, local, folder); err != nil {
+		return err
+	}
+	if err := database.Shrink(ctx, local, func(db *sql.DB) error { return store.New(db).DeleteEventImages(ctx) }); err != nil {
+		return err
+	}
 	// Always the same name, so that what a power failure leaves is written over.
 	partial := filepath.Join(folder, fmt.Sprintf("pos-%s.partial", k.pc))
 	if err := copyFile(local, partial); err != nil {
@@ -129,6 +138,18 @@ func (k *Keeper) copyTo(ctx context.Context, db *sql.DB, folder string, position
 	// The new one is there, so this is not a failure.
 	if err := k.deleteOld(ctx, db, folder, name); err != nil {
 		k.logger.Warn("old copies not deleted", "error", err)
+	}
+	return nil
+}
+
+func (k *Keeper) savePhotos(ctx context.Context, path, folder string) error {
+	db, err := database.Read(path)
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+	if err := photos.Save(ctx, db, folder, k.pc); err != nil {
+		return fmt.Errorf("%w: %w", ErrFolderNotWritable, err)
 	}
 	return nil
 }

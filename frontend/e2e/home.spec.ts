@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test'
 test('shows its options and the real database status', async ({ page }) => {
   await page.goto('/')
 
-  for (const name of ['Empezar a vender', 'Métodos de pago', 'Equipos', 'Inventario', 'Ventas']) {
+  for (const name of ['Empezar a vender', 'Métodos de pago', 'Equipos', 'Inventario', 'Ventas', 'Facturación']) {
     await expect(page.getByRole('link', { name })).toBeVisible()
   }
   await expect(page.getByRole('status')).toHaveText('Base de datos lista')

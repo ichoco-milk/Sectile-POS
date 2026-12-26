@@ -7,6 +7,7 @@
   import { route } from '$shared/routing/route.svelte'
   import type { Sale } from '$contract'
   import { onArrival } from '$features/devices'
+  import { SaleInvoices } from '$features/invoices'
   import Button from '$shared/ui/Button.svelte'
   import ConfirmDialog from '$shared/ui/ConfirmDialog.svelte'
   import ErrorMessage from '$shared/ui/ErrorMessage.svelte'
@@ -25,6 +26,7 @@
 
   let sale = $state.raw<Sale>()
   let error = $state.raw<unknown>()
+  let isInvoiced = $state(false)
   let cancelDialog: ConfirmDialog
 
   const rounding = $derived(sale ? totalOf(sale) - paidOf(sale) : 0)
@@ -89,6 +91,7 @@
           {/if}
         </dl>
       </section>
+      <SaleInvoices saleId={sale.id} isCancelled={sale.cancelledAt !== null} bind:isInvoiced />
       {#if !sale.cancelledAt}
         <div>
           <Button danger Icon={Undo2} action="remove" label={t.cancel} onclick={() => cancelDialog.open()} />
@@ -101,7 +104,9 @@
 <ConfirmDialog
   bind:this={cancelDialog}
   question={sale ? t.cancelQuestion(sale.ticket) : ''}
-  warning={sale ? t.cancelWarning(formatMoney(paidOf(sale))) : ''}
+  warning={[sale && t.cancelWarning(formatMoney(paidOf(sale))), isInvoiced && i18n.t.invoices.cancelledSale]
+    .filter(Boolean)
+    .join(' ')}
   confirmLabel={t.cancelConfirm}
   action={() => cancelSale(id)}
   onsuccess={load}

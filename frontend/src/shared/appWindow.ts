@@ -1,5 +1,5 @@
 // The window has no frame of its own: the title bar of the app moves it and closes it.
-import { Dialogs, Window } from '@wailsio/runtime'
+import { Browser, Dialogs, Window } from '@wailsio/runtime'
 
 type Host = {
   chrome?: { webview?: unknown }
@@ -27,4 +27,10 @@ export async function chooseFolder(title: string): Promise<string> {
     if (String(cause).includes('cancelled')) return ''
     throw cause
   }
+}
+
+/** Opens a page of another site in the browser of the user, and not in the window of the app. */
+export async function openPage(url: string): Promise<void> {
+  if (hasAppWindow) await Browser.OpenURL(url)
+  else window.open(url, '_blank', 'noopener')
 }

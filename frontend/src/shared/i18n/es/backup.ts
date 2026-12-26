@@ -1,7 +1,7 @@
 export const backup = {
   title: 'Copia de seguridad',
   explanation:
-    'Si se rompe esta PC, sin una copia perdés todo. Elegí una carpeta que esté en otro lado: un pendrive, otra PC, o una que se suba sola a la nube, como las de Google Drive y OneDrive. El POS guarda ahí una copia por hora si hubo cambios, y otra al cerrarlo.',
+    'Si se rompe esta PC, sin una copia perdés todo. Elegí una carpeta que esté en otro lado: un pendrive, otra PC, o una que se suba sola a la nube, como las de Google Drive y OneDrive. El POS guarda ahí una copia por hora si hubo cambios, y otra al cerrarlo. Las fotos van aparte, en la carpeta pos-photos: si movés las copias a otro lado, llevala también.',
   folder: 'Carpeta',
   folderQuestion: '¿Dónde guardar las copias de seguridad?',
   choose: 'Elegir…',
@@ -31,6 +31,9 @@ export const backup = {
   restoreInNetwork:
     'Como esta PC comparte sus datos, lo que ya tienen las otras vuelve solo cuando se conectan. Por eso no sirve para deshacer un cambio.',
   restoring: 'Recuperando. Puede tardar unos minutos, no cierres el POS.',
+  restored: 'Los datos están recuperados',
+  missingPhotos:
+    'No están junto a la copia, en la carpeta pos-photos. Si la tenés en otro lado, ponela ahí y volvé a recuperar la misma copia.',
   damaged: 'Una parte de los datos de esta PC está dañada',
   repairExplanation:
     'Puede pasar por un corte de luz o porque falla el disco. Reparar junta todo lo que todavía se puede leer con la última copia de seguridad. Si guardás las copias en un pendrive o en otra PC, conectalos antes.',

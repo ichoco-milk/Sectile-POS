@@ -1,6 +1,7 @@
 package backup
 
 import (
+	"bytes"
 	"io"
 	"log/slog"
 	"os"
@@ -9,6 +10,7 @@ import (
 	"testing"
 
 	"pos/internal/database"
+	"pos/internal/products"
 	"pos/internal/rebuild"
 )
 
@@ -106,5 +108,29 @@ func TestACopyThatFailsFindsTheDamage(t *testing.T) {
 	keeper.copyIf(always)
 	if got := status(t, keeper, currentDB(t, keeper)); !got.IsDamaged || got.Err == nil {
 		t.Errorf("got %+v, want it damaged", got)
+	}
+}
+
+func TestRepairTakesThePhotosOfTheFolder(t *testing.T) {
+	keeper, db := newKeeper(t)
+	photo := addPhoto(t, db, "Lápiz", 1)
+	setFolder(t, keeper, t.TempDir())
+	keeper.copyIf(always)
+	if _, err := db.Exec("PRAGMA wal_checkpoint(TRUNCATE)"); err != nil {
+		t.Fatal(err)
+	}
+	damaged := afterCut(t, keeper, func(content []byte) {
+		at := bytes.Index(content, photo.content[:100])
+		if at < 0 {
+			t.Fatal("the photo is not in the file")
+		}
+		clear(content[at : at+100])
+	})
+	loss, err := damaged.Repair(t.Context())
+	if err != nil || loss != (rebuild.Loss{}) {
+		t.Errorf("got %+v, %v, want nothing lost", loss, err)
+	}
+	if _, err := products.GetImage(t.Context(), currentDB(t, damaged), photo.hash); err != nil {
+		t.Error(err)
 	}
 }

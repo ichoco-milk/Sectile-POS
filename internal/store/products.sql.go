@@ -45,6 +45,21 @@ func (q *Queries) CountProducts(ctx context.Context, arg CountProductsParams) (i
 	return count, err
 }
 
+const deleteEventImages = `-- name: DeleteEventImages :exec
+DELETE FROM images
+WHERE hash IN (
+    SELECT events.data ->> '$.changes.image.value' FROM field_versions
+    JOIN events ON events.run_id = field_versions.run_id AND events.number = field_versions.number
+    WHERE field_versions.field = 'image'
+)
+`
+
+// The same ones.
+func (q *Queries) DeleteEventImages(ctx context.Context) error {
+	_, err := q.db.ExecContext(ctx, deleteEventImages)
+	return err
+}
+
 const deleteExampleProducts = `-- name: DeleteExampleProducts :exec
 DELETE FROM products WHERE is_example = 1
 `
@@ -260,6 +275,44 @@ func (q *Queries) ListDistinctProducts(ctx context.Context) ([]ListDistinctProdu
 	for rows.Next() {
 		var i ListDistinctProductsRow
 		if err := rows.Scan(&i.ProductID, &i.OtherID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listEventImages = `-- name: ListEventImages :many
+SELECT hash, CAST(length(content) AS INTEGER) AS bytes FROM images
+WHERE hash IN (
+    SELECT events.data ->> '$.changes.image.value' FROM field_versions
+    JOIN events ON events.run_id = field_versions.run_id AND events.number = field_versions.number
+    WHERE field_versions.field = 'image'
+)
+`
+
+type ListEventImagesRow struct {
+	Hash  string
+	Bytes int64
+}
+
+// Those that ListMissingImages would list if they were not there.
+func (q *Queries) ListEventImages(ctx context.Context) ([]ListEventImagesRow, error) {
+	rows, err := q.db.QueryContext(ctx, listEventImages)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListEventImagesRow
+	for rows.Next() {
+		var i ListEventImagesRow
+		if err := rows.Scan(&i.Hash, &i.Bytes); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

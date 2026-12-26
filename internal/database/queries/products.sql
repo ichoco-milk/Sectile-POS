@@ -151,6 +151,24 @@ WHERE field_versions.field = 'image'
   AND NOT EXISTS (SELECT 1 FROM images WHERE images.hash = events.data ->> '$.changes.image.value')
 ORDER BY 1;
 
+-- name: ListEventImages :many
+-- Those that ListMissingImages would list if they were not there.
+SELECT hash, CAST(length(content) AS INTEGER) AS bytes FROM images
+WHERE hash IN (
+    SELECT events.data ->> '$.changes.image.value' FROM field_versions
+    JOIN events ON events.run_id = field_versions.run_id AND events.number = field_versions.number
+    WHERE field_versions.field = 'image'
+);
+
+-- name: DeleteEventImages :exec
+-- The same ones.
+DELETE FROM images
+WHERE hash IN (
+    SELECT events.data ->> '$.changes.image.value' FROM field_versions
+    JOIN events ON events.run_id = field_versions.run_id AND events.number = field_versions.number
+    WHERE field_versions.field = 'image'
+);
+
 -- name: IsImageUsed :one
 -- Also by a change that is still to be chosen.
 SELECT CAST(EXISTS (SELECT 1 FROM products WHERE image_hash = sqlc.arg(hash)) OR EXISTS (

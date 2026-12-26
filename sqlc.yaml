@@ -19,3 +19,7 @@ sql:
             go_type: bool
           - column: unapplied_events.is_waiting
             go_type: bool
+          - column: invoices.is_test
+            go_type: bool
+          - column: listed_invoices.is_test
+            go_type: bool

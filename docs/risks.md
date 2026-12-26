@@ -13,6 +13,10 @@ Facts that are easy to miss and costly to learn late. How the code is written is
   when the app closes does not happen if Windows shuts down or the power goes off before.
 - **Another PC is not a backup.** It covers a disk that breaks, but what is deleted by mistake is
   deleted in all of them, and a fire or a theft can take them all.
+- **A copy without the folder `pos-photos` has no photos.** Whoever moves a copy to another place has to take that
+  folder too. Restoring says how many are missing, and works again once they are there. Each photo is there only
+  once, so one that the drive damages is lost for all the copies, unless the PC still has it.
+- **A version from before December 26, 2026 restores the new copies without photos,** and does not say it.
 - **The copies are not encrypted.** Who has the drive or the account of the cloud can read them: the
   costs, the profits and the sales. That is one more reason to keep tokens and keys out of
   `pos.db`.
@@ -35,11 +39,31 @@ Facts that are easy to miss and costly to learn late. How the code is written is
   yet, nor do the codes that scales print, which start with 2 and carry the weight or the
   price.
 - **A ticket can be repeated.** After restoring an old copy, the next sales use again the numbers of
-  those that were lost, which some customers may have. An invoice needs its own number, which
+  those that were lost, which some customers may have. An invoice has its own number, which
   ARCA gives. It also happens with two PCs that got the same letter, until they see each other.
-- **A tax is only "a tax".** `is_tax` leaves it out of the profit, but does not say that it is
-  VAT nor its rate, and ARCA asks for both. Deleting such a variable leaves its percentage in
+- **A tax is only "a tax".** `is_tax` leaves it out of the profit, but only its name says that it is
+  IVA, and the invoices need that. Deleting such a variable leaves its percentage in
   the prices as a common one, which then counts as profit. The app warns about it.
+
+## Invoices
+
+- **The real ARCA has not answered to this app yet.** It was written from its manuals, and tested with a server that follows them
+  (`internal/arca/arcatest`). Before the first real invoice, each kind that the shop uses has to be made in the
+  environment for tests, and an accountant should look at one.
+- **The key of a PC is not in the copies** nor goes to the other PCs. A new PC, another user of Windows or a new installation
+  needs another certificate. It is free and takes minutes. A certificate lasts two years, and the app warns before it ends.
+- **An invoice waits for the PC where it was asked for.** If that one breaks before sending it, no other one sends it. It
+  shows as pending in all of them, and it can be discarded there only if it did not get a number.
+- **Two PCs that do not see each other can invoice the same sale,** each with its own point of sale. Both are valid, and one
+  needs a credit note.
+- **ARCA accepts an invoice of products only up to 5 days late.** After that long without internet, it goes with the date on
+  which it is sent, and not with that of the sale.
+- **Not covered:** internal taxes, which count as part of the base of the IVA, perceptions, invoices M and those in dollars, credit
+  notes for a part of a sale, and the CAEA for shops without internet. The paper of an invoice to a final consumer tells the
+  IVA (law 27.743), but not other national taxes.
+- **The city of Buenos Aires asks for the Ingresos Brutos in the ticket** from January 1, 2027 (AGIP 169/2026 and 339/2026), of those
+  that are not monotributistas. It is not there yet.
+- **The rules change.** From which total the customer has to be identified is a setting for that reason.
 
 ## What the PCs share
 
@@ -85,7 +109,8 @@ Facts that are easy to miss and costly to learn late. How the code is written is
   first, and what is pending (a payment, an invoice) is tried again apart.
 - **Tokens and keys are not settings.** The token of Mercado Pago and the private key of ARCA
   can move money and invoice for the shop. Keep them out of `pos.db`, the log and the
-  frontend: on Windows, encrypt them with DPAPI (`CryptProtectData`).
+  frontend. `internal/secrets` encrypts them, with DPAPI on Windows. That does not stop a program that already runs as
+  the same user.
 - **The API has no users or passwords.** That is safe because only the window reaches it. The other
   PCs do not use it: they have their own connection, where each one proves who it is.
 - **The supermarkets do not promise their catalog.** It is public, but not offered as a
@@ -102,6 +127,7 @@ problem for a shop of this size, so do not add caches or indexes without measuri
 
 On December 26, with 200,000 sales (five years at 110 a day): saving one took 1 ms, and a day of the
 history another. `sales_by_ticket` was measured: without it, saving one took 31 ms.
+With 200,000 invoices, the list took 3 ms, and what the home screen asks 29 ms.
 
 Copying 110,000 sales, 1,000 products and 300 photos (144 MB) to an empty PC took 37 seconds, with both
 apps on the same machine. Saving a sale meanwhile took 2 ms, and 62 at most. `GET /api/network` took

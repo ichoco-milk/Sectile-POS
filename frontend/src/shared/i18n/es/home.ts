@@ -5,6 +5,7 @@ export const home = {
   devices: 'Equipos',
   sales: 'Ventas',
   inventory: 'Inventario',
+  invoices: 'Facturación',
   variables: 'Variables',
   settings: 'Configuración',
   wrongDate: (day: string) =>

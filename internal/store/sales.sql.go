@@ -167,7 +167,7 @@ func (q *Queries) GetDaysAround(ctx context.Context, day string) (GetDaysAroundR
 
 const getLastEventOfSale = `-- name: GetLastEventOfSale :one
 SELECT run_id, number FROM events
-WHERE type = 'sale_made' AND data ->> '$.id' = CAST(?1 AS TEXT)
+WHERE type = 'sale_made' AND CAST(data ->> '$.id' AS TEXT) = CAST(?1 AS TEXT)
 ORDER BY occurred_at DESC, run_id DESC, number DESC
 LIMIT 1
 `
@@ -178,7 +178,7 @@ type GetLastEventOfSaleRow struct {
 }
 
 // The last of those that say what a sale sold. There is only one unless the screen asked again after
-// restoring an old copy, so there is no index for this.
+// restoring an old copy.
 func (q *Queries) GetLastEventOfSale(ctx context.Context, id string) (GetLastEventOfSaleRow, error) {
 	row := q.db.QueryRowContext(ctx, getLastEventOfSale, id)
 	var i GetLastEventOfSaleRow

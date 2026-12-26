@@ -94,7 +94,7 @@ func TestBackupIsRestoredInAPCWithADamagedDatabase(t *testing.T) {
 		t.Fatalf("copies = %+v", copies)
 	}
 	body := toJSON(t, contract.RestoreInput{Folder: folder, Name: copies[0].Name})
-	if response := send(other, http.MethodPost, "/api/backup/restore", body); response.Code != http.StatusNoContent {
+	if response := send(other, http.MethodPost, "/api/backup/restore", body); response.Code != http.StatusOK {
 		t.Fatalf("restore: status = %d: %s", response.Code, response.Body)
 	}
 	if got := listedNames(t, other); !slices.Equal(got, []string{"Lápiz"}) {

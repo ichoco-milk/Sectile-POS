@@ -6,11 +6,18 @@ const format = (date: Date, options: Intl.DateTimeFormatOptions) =>
 /** Writes a moment, as in "25 dic 2026, 18:37". */
 export const formatMoment = (time: string) => format(new Date(time), { dateStyle: 'medium', timeStyle: 'short' })
 
+/** Writes the date of a moment, as in "25 dic 2026". */
+export const formatDate = (time: string) => format(new Date(time), { dateStyle: 'medium' })
+
 /** Writes the time of a moment, as in "18:37". */
 export const formatTime = (time: string) => format(new Date(time), { timeStyle: 'short' })
 
 /** Writes a date such as "2026-12-25", as in "viernes, 25 de diciembre de 2026". */
 export const formatDay = (day: string) => format(new Date(`${day}T12:00`), { dateStyle: 'full' })
+
+/** Writes a date such as "2026-12-25" as in "25/12/2026". */
+export const formatShortDay = (day: string) =>
+  format(new Date(`${day}T12:00`), { day: '2-digit', month: '2-digit', year: 'numeric' })
 
 const UNITS: [Intl.RelativeTimeFormatUnit, number][] = [
   ['day', 24 * 60 * 60 * 1000],

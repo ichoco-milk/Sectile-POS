@@ -19,6 +19,7 @@ import (
 	"pos/internal/database"
 	"pos/internal/devices"
 	"pos/internal/events"
+	"pos/internal/invoices"
 	"pos/internal/payments"
 	"pos/internal/products"
 	"pos/internal/sales"
@@ -33,7 +34,7 @@ const (
 )
 
 // appliers are those of all the types of events that this version of the app knows.
-var appliers = slices.Concat(events.Appliers, devices.Appliers, payments.Appliers, products.Appliers, sales.Appliers, variables.Appliers)
+var appliers = slices.Concat(events.Appliers, devices.Appliers, invoices.Appliers, payments.Appliers, products.Appliers, sales.Appliers, variables.Appliers)
 
 // Run is the events of a PC from one opening of its database to the next.
 type Run struct {

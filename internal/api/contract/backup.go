@@ -50,6 +50,11 @@ type RepairResponse struct {
 	IsEmpty bool `json:"isEmpty"`
 }
 
+type RestoreResponse struct {
+	// MissingPhotos is how many products are left without theirs, because they are not beside the copy.
+	MissingPhotos int `json:"missingPhotos"`
+}
+
 type RestoreInput struct {
 	Folder string `json:"folder"`
 	// Name is that of the copy.

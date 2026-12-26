@@ -46,10 +46,67 @@ type Image struct {
 	Content   []byte
 }
 
+type Invoice struct {
+	ID          string
+	SaleID      string
+	IsTest      bool
+	Type        int64
+	CreditedID  *string
+	PointOfSale int64
+	TotalCents  int64
+	RunID       string
+	EventNumber int64
+	RequestedAt int64
+	Status      string
+	Attempt     int64
+	Number      *int64
+	Day         *string
+	Cae         *string
+	CaeDue      *string
+	Notes       string
+}
+
+type InvoiceSetting struct {
+	Condition         string
+	Cuit              string
+	Name              string
+	Address           string
+	GrossIncome       string
+	StartedOn         string
+	IdentifyFromCents int64
+	DefaultVat        int64
+}
+
 type JoinedRecord struct {
 	RecordID    string
 	RootID      string
 	IsSeparated int64
+}
+
+type ListedInvoice struct {
+	ID           string
+	SaleID       string
+	IsTest       bool
+	Type         int64
+	CreditedID   *string
+	PointOfSale  int64
+	TotalCents   int64
+	RunID        string
+	EventNumber  int64
+	RequestedAt  int64
+	Status       string
+	Attempt      int64
+	Number       *int64
+	Day          *string
+	Cae          *string
+	CaeDue       *string
+	Notes        string
+	TicketLetter string
+	TicketNumber int64
+	Receiver     string
+	DeviceID     string
+	DeviceName   string
+	Needs        string
 }
 
 type Member struct {

@@ -1,8 +1,11 @@
 package backup
 
 import (
+	"bytes"
+	"crypto/sha256"
 	"database/sql"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"os"
@@ -44,6 +47,26 @@ func addProduct(t *testing.T, db *sql.DB, name string) {
 	}
 }
 
+type photo struct {
+	hash    string
+	content []byte
+}
+
+// addPhoto adds a product with one, which is another for each seed.
+func addPhoto(t *testing.T, db *sql.DB, name string, seed byte) photo {
+	t.Helper()
+	content := append([]byte("\x89PNG\r\n\x1a\n"), bytes.Repeat([]byte{seed}, 20_000)...)
+	image, err := products.NewImage(content)
+	if err != nil {
+		t.Fatal(err)
+	}
+	details := products.Details{Name: new(name), Price: &products.Price{Formula: "1000"}}
+	if _, err := products.Create(t.Context(), db, details, &image); err != nil {
+		t.Fatal(err)
+	}
+	return photo{fmt.Sprintf("%x", sha256.Sum256(content)), content}
+}
+
 func setFolder(t *testing.T, keeper *Keeper, folder string) {
 	t.Helper()
 	if err := keeper.SetFolder(t.Context(), folder); err != nil {
@@ -70,7 +93,9 @@ func fileNames(t *testing.T, folder string) []string {
 	}
 	var names []string
 	for _, entry := range entries {
-		names = append(names, entry.Name())
+		if entry.Name() != "pos-photos" {
+			names = append(names, entry.Name())
+		}
 	}
 	return names
 }

@@ -91,6 +91,11 @@ func TestRoutesReportAnUnavailableDatabaseWithoutItsCause(t *testing.T) {
 		{http.MethodGet, "/api/sales/1"},
 		{http.MethodPost, "/api/sales/1/cancel"},
 		{http.MethodGet, "/api/payments/settings"},
+		{http.MethodGet, "/api/sales/1/invoices"},
+		{http.MethodGet, "/api/invoices"},
+		{http.MethodGet, "/api/invoices/1"},
+		{http.MethodGet, "/api/invoices/settings"},
+		{http.MethodPost, "/api/invoices/1/credit"},
 		{http.MethodGet, "/api/backup"},
 		{http.MethodGet, "/api/network"},
 	}

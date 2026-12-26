@@ -38,6 +38,25 @@ func Copy(ctx context.Context, db *sql.DB, target string) error {
 	return nil
 }
 
+// Shrink changes a copy that nobody else uses, and leaves its file without the room of what is no longer there.
+func Shrink(ctx context.Context, path string, change func(db *sql.DB) error) error {
+	db, err := sql.Open("sqlite", path)
+	if err != nil {
+		return fmt.Errorf("open %s: %w", path, err)
+	}
+	err = change(db)
+	if err == nil {
+		_, err = db.ExecContext(ctx, "VACUUM")
+	}
+	if err := errors.Join(err, db.Close()); err != nil {
+		return fmt.Errorf("shrink %s: %w", path, err)
+	}
+	if _, err := checkFile(ctx, path); err != nil {
+		return fmt.Errorf("check %s: %w", path, err)
+	}
+	return nil
+}
+
 // CheckCopy tells whether a file is a whole copy of a database that this version of the app can use. It
 // returns ErrUnusable or ErrNewer if it is not.
 func CheckCopy(ctx context.Context, path string) error {

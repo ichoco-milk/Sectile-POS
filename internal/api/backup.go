@@ -72,11 +72,12 @@ func handleRestore(logger *slog.Logger, keeper *backup.Keeper) http.HandlerFunc 
 			writeInvalidRequest(w, err)
 			return
 		}
-		if err := keeper.Restore(r.Context(), input.Folder, input.Name); err != nil {
+		missingPhotos, err := keeper.Restore(r.Context(), input.Folder, input.Name)
+		if err != nil {
 			writeBackupError(w, logger, err)
 			return
 		}
-		w.WriteHeader(http.StatusNoContent)
+		writeJSON(w, http.StatusOK, contract.RestoreResponse{MissingPhotos: missingPhotos})
 	}
 }
 

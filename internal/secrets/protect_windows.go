@@ -1,4 +1,4 @@
-package devices
+package secrets
 
 import (
 	"unsafe"
@@ -6,14 +6,14 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-// protect encrypts a secret so that only this user of Windows, in this PC, can read it.
-func protect(secret []byte) ([]byte, error) {
+// Protect encrypts a secret so that only this user of Windows, in this PC, can read it.
+func Protect(secret []byte) ([]byte, error) {
 	return convert(secret, func(in, out *windows.DataBlob) error {
 		return windows.CryptProtectData(in, nil, nil, 0, nil, windows.CRYPTPROTECT_UI_FORBIDDEN, out)
 	})
 }
 
-func unprotect(protected []byte) ([]byte, error) {
+func Unprotect(protected []byte) ([]byte, error) {
 	return convert(protected, func(in, out *windows.DataBlob) error {
 		return windows.CryptUnprotectData(in, nil, nil, 0, nil, windows.CRYPTPROTECT_UI_FORBIDDEN, out)
 	})

@@ -58,6 +58,9 @@ so that the PCs of the shop do not find it.
 - **They go to a folder that the user chooses,** each hour if there were changes, when the app
   closes, and when the user asks. The last one of each day is kept, for the last 14 days that
   have one.
+- **The photos are apart,** in `pos-photos`, each one once with its hash as its name (`internal/photos`). They are
+  written before the copy that needs them. Copies from before that have them inside, and are restored the same way.
+  None is deleted from there, because an old copy or one of another PC may need it.
 - **A copy is made here first** (`copying.db`) and is then copied as any other file. SQLite does
   not trust the disks of other PCs, and somebody may take out a drive at any moment.
 - **A copy is deleted only if this database has all that it has.** The folder may have those of a
@@ -200,6 +203,27 @@ so that the PCs of the shop do not find it.
 - **The one that is being made** (`features/sales/cart.svelte.ts`) is in the storage of the browser,
   like the preferences. It stays until it is charged or emptied.
 - **A sale of only examples is an example too,** and is deleted with them.
+
+## Invoices
+
+- **Selling never waits for ARCA.** Asking for an invoice only saves it as pending. `invoices.Office` sends it from
+  the background, one at a time, and tries again while there is no internet or ARCA is down, which is common.
+- **A sale is invoiced once.** Its number is saved (`invoice_sent`) before it is sent. If the answer is lost, the
+  office first asks ARCA what it has with that number, and only then sends it again, with the same one. Any change here
+  has to pass `TestALostAnswerDoesNotInvoiceTwice` and those around it.
+- **Only the PC where it was asked for sends it.** Each one has its own point of sale, so two of them never want the
+  same number.
+- **An invoice is never changed nor deleted.** The one that ARCA rejected is worth nothing, and the sale can be invoiced
+  again. An authorized one is undone with a credit note, which the app asks for when the sale is cancelled.
+- **It says what the customer paid.** The cash that was rounded lowers the total, and the IVA with it.
+- **The IVA of a product comes from the taxes in its price,** by their name: `IVA`, or one that starts so, such as
+  `IVA_REDUCIDO`, and `EXENTO`. One without them has that of the settings. It uses the taxes of the day of the sale.
+- **Tests and real invoices never mix.** ARCA has an environment for each, with its own certificate and numbers. A PC
+  starts in that of the tests, and what is done there says that it is worth nothing.
+- **There is no library for ARCA,** nor for the QR, on purpose: one that was tampered with could take the key and invoice for
+  the shop. The signature (`internal/arca/cms.go`) uses only the standard library of Go, and the tests check it with openssl.
+- **Ayuda says what each option does** (`help` in the texts of `invoices`). Change it with the option.
+- **It prints with the dialog of Windows,** in the width of a ticket. What must not be printed has `print:hidden`.
 
 ## Payments
 

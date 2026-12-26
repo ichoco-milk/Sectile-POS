@@ -36,6 +36,8 @@
   let copies = $state.raw<{ folder: string; list: Promise<BackupCopy[]> }>()
   let toRestore = $state.raw<BackupCopy>()
   let restoreDialog: ConfirmDialog
+  /** How many were not beside the last copy that was restored. */
+  let missingPhotos = $state(0)
 
   const showCopies = (folder: string) => (copies = { folder, list: getCopies(folder) })
 
@@ -105,7 +107,12 @@
 
   async function restore() {
     if (!copies || !toRestore) return
-    await restoreCopy(copies.folder, toRestore.name)
+    missingPhotos = await restoreCopy(copies.folder, toRestore.name)
+  }
+
+  function showRestored() {
+    if (missingPhotos === 0) location.hash = hrefTo(paths.inventory)
+    else void load()
   }
 </script>
 
@@ -113,6 +120,12 @@
   <main>
     <form id={formId} onsubmit={save} class="flex max-w-3xl flex-col gap-5" {@attach moveInForm(i18n.t.keyboard.move)}>
       <RepairCard {isDamaged} onrepaired={load} />
+      {#if missingPhotos > 0}
+        <section role="status" class="flex flex-col gap-2 rounded-xl bg-surface p-4 shadow-card">
+          <h2 class="text-lg font-bold">{t.restored}</h2>
+          <p>{t.lostPhotos(missingPhotos)} {t.missingPhotos}</p>
+        </section>
+      {/if}
       <p class="text-ink-muted">{t.explanation}</p>
       <div class="flex items-start gap-3">
         <div class="min-w-0 flex-1">
@@ -162,5 +175,5 @@
   progress={t.restoring}
   confirmLabel={t.restore}
   action={restore}
-  onsuccess={() => (location.hash = hrefTo(paths.inventory))}
+  onsuccess={showRestored}
 />

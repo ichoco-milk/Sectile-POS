@@ -1,6 +1,7 @@
 <script lang="ts">
   import { CircleCheckBig } from '@lucide/svelte'
   import type { Sale } from '$contract'
+  import { getOverview } from '$features/invoices'
   import { formatMoney } from '$shared/money'
   import { i18n } from '$shared/i18n/i18n.svelte'
   import { hrefTo, paths } from '$shared/routing/paths'
@@ -11,6 +12,13 @@
 
   const t = $derived(i18n.t.sales)
   const change = $derived(changeOf(sale))
+
+  // Who does not invoice with the app sees nothing about it.
+  let canInvoice = $state(false)
+  getOverview().then(
+    ({ isReady }) => (canInvoice = isReady),
+    () => {},
+  )
 </script>
 
 <div role="status" class="flex flex-col items-center gap-3 text-center">
@@ -24,6 +32,9 @@
     <p class="text-6xl font-bold text-accent tabular-nums">{formatMoney(change)}</p>
   {/if}
 </div>
-<div class="mt-6 flex justify-center">
+<div class="mt-6 flex justify-center gap-3">
+  {#if canInvoice}
+    <Button label={i18n.t.invoices.make} href={hrefTo(paths.sale, { sale: sale.id, invoice: 1 })} />
+  {/if}
   <Button label={t.seeSale} href={hrefTo(paths.sale, { sale: sale.id })} />
 </div>

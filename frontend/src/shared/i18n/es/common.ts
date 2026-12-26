@@ -17,4 +17,6 @@ export const common = {
   previousPage: 'Anterior',
   nextPage: 'Siguiente',
   pagePosition: (page: number, count: number) => `Página ${page} de ${count}`,
+  leaveQuestion: '¿Salir sin guardar?',
+  leaveConfirm: 'Salir',
 }

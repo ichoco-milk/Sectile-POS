@@ -11,6 +11,8 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+
+	"pos/internal/secrets"
 )
 
 // Identity is what tells this PC from any other one.
@@ -50,7 +52,7 @@ func LoadIdentity(dir string) (Identity, error) {
 	path := filepath.Join(dir, "device.key")
 	protected, err := os.ReadFile(path)
 	if err == nil {
-		seed, problem := unprotect(protected)
+		seed, problem := secrets.Unprotect(protected)
 		if problem == nil && len(seed) == ed25519.SeedSize {
 			return newIdentity(seed), nil
 		}
@@ -73,7 +75,7 @@ func LoadIdentity(dir string) (Identity, error) {
 }
 
 func saveKey(path string, seed []byte) error {
-	protected, err := protect(seed)
+	protected, err := secrets.Protect(seed)
 	if err != nil {
 		return err
 	}

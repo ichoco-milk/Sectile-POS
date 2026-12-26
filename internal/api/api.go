@@ -11,6 +11,7 @@ import (
 	"pos/internal/backup"
 	"pos/internal/barcodes"
 	"pos/internal/database"
+	"pos/internal/invoices"
 	"pos/internal/network"
 	"pos/internal/products"
 )
@@ -24,6 +25,7 @@ type Dependencies struct {
 	Database       *database.Connection
 	BarcodeFinder  *barcodes.Finder
 	Backups        *backup.Keeper
+	Invoices       *invoices.Office
 	Network        *network.Node
 }
 
@@ -66,6 +68,23 @@ func NewHandler(deps Dependencies) http.Handler {
 	handleDB("POST /api/sales/{id}/cancel", handleCancelSale(deps.Logger))
 	handleDB("GET /api/payments/settings", handleGetPaymentSettings(deps.Logger))
 	handleDB("PUT /api/payments/settings", handleSavePaymentSettings(deps.Logger))
+	handleDB("GET /api/sales/{id}/invoices", handleListSaleInvoices(deps.Logger, deps.Invoices))
+	handleDB("POST /api/sales/{id}/invoices", handleRequestInvoice(deps.Logger, deps.Invoices))
+	handleDB("GET /api/invoices", handleListInvoices(deps.Logger, deps.Invoices))
+	handleDB("GET /api/invoices/overview", handleGetInvoiceOverview(deps.Logger, deps.Invoices))
+	mux.Handle("POST /api/invoices/send", handleSendInvoices(deps.Invoices))
+	handleDB("GET /api/invoices/settings", handleGetInvoiceSettings(deps.Logger))
+	handleDB("PUT /api/invoices/settings", handleSaveInvoiceSettings(deps.Logger))
+	mux.Handle("GET /api/invoices/access", handleGetInvoiceAccess(deps.Invoices))
+	mux.Handle("PUT /api/invoices/access", handleChooseInvoiceEnvironment(deps.Logger, deps.Invoices))
+	handleDB("POST /api/invoices/access/{environment}/request", handleRequestCertificate(deps.Logger, deps.Invoices))
+	handleDB("PUT /api/invoices/access/{environment}/certificate", handleSaveCertificate(deps.Logger, deps.Invoices))
+	handleDB("PUT /api/invoices/access/{environment}/point", handleSavePointOfSale(deps.Logger, deps.Invoices))
+	// It waits for ARCA.
+	mux.Handle("POST /api/invoices/access/{environment}/check", handleCheckInvoiceAccess(deps.Logger, deps.Invoices))
+	handleDB("GET /api/invoices/{id}", handleGetInvoice(deps.Logger, deps.Invoices))
+	handleDB("POST /api/invoices/{id}/credit", handleRequestCredit(deps.Logger, deps.Invoices))
+	handleDB("POST /api/invoices/{id}/discard", handleDiscardInvoice(deps.Logger, deps.Invoices))
 	handleDB("GET /api/backup", handleGetBackup(deps.Logger, deps.Backups))
 	// The next ones may wait for a slow folder, and the last three have to work without a database.
 	mux.Handle("PUT /api/backup", handleSetBackupFolder(deps.Logger, deps.Backups))

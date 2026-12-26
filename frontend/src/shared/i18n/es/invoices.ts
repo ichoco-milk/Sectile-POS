@@ -1,0 +1,215 @@
+import type { InvoiceStatus } from '$contract'
+
+const statuses: Record<InvoiceStatus, string> = {
+  pending: 'Pendiente',
+  authorized: 'Autorizada',
+  rejected: 'Rechazada',
+  discarded: 'Descartada',
+}
+
+type HelpSection = { title: string; text?: string[]; options?: [name: string, meaning: string][] }
+
+const helpSections: HelpSection[] = [
+  {
+    title: '¿Qué es ARCA?',
+    text: [
+      'Es la ex AFIP, el organismo que cobra los impuestos nacionales. Una factura electrónica vale cuando ARCA la autoriza y le da un número, el CAE.',
+      'El POS le pide ese número por internet. Si no hay, podés seguir vendiendo: la factura queda pendiente y se manda sola después.',
+    ],
+  },
+  {
+    title: 'Cómo se factura',
+    options: [
+      ['Facturar', 'está en cada venta, después de cobrarla. Elegís si es para un consumidor final o para alguien con DNI o CUIT.'],
+      ['Hacer nota de crédito', 'anula en ARCA la factura de una venta que anulaste. Una factura autorizada no se puede borrar.'],
+      ['Facturar de nuevo', 'aparece si ARCA rechazó la factura. Una rechazada no vale.'],
+      ['Mandar ahora', 'vuelve a intentar con las que están esperando a ARCA.'],
+      ['Descartar', 'deja sin efecto una factura que todavía no se mandó.'],
+    ],
+  },
+  {
+    title: 'Las letras',
+    options: [
+      ['C', 'todas las que hace un monotributista.'],
+      ['A', 'de un responsable inscripto a otro, o a un monotributista. Muestra el IVA aparte.'],
+      ['B', 'de un responsable inscripto a los demás, como un consumidor final.'],
+    ],
+  },
+  {
+    title: 'Cómo se configura',
+    text: ['En el POS no hay que iniciar sesión, y nunca te pide la clave fiscal. La usás solo en la página de ARCA.'],
+    options: [
+      ['Datos del negocio', 'salen en cada factura y valen para todas las PCs.'],
+      ['Identificar desde', 'desde ese total hay que pedirle el DNI o el CUIT al cliente.'],
+      ['De prueba y De verdad', 'las de prueba no valen y sirven para practicar. Las de verdad quedan registradas en ARCA.'],
+      ['Certificado', 'es la credencial de esta PC ante ARCA. Se carga una vez y dura unos dos años.'],
+      ['Punto de venta', 'es el número con el que empiezan las facturas de esta PC. Cada PC necesita el suyo.'],
+    ],
+  },
+  {
+    title: 'Dónde ver una factura',
+    text: [
+      'Quedan guardadas en esta PC, en las que estén conectadas con ella y en las copias de seguridad.',
+      'Para comprobar en ARCA una de verdad, escaneá su QR o tocá "Comprobar en ARCA" y completá sus datos. Las de prueba no aparecen ahí.',
+    ],
+  },
+]
+
+export const invoices = {
+  title: 'Facturación',
+  statuses,
+  invoice: (letter: string) => `Factura ${letter}`,
+  creditNote: (letter: string) => `Nota de crédito ${letter}`,
+  ofSale: (ticket: string) => `Venta ${ticket}`,
+  empty: 'Todavía no hay facturas. Se hacen desde cada venta, después de cobrarla.',
+  all: 'Todas',
+  toCheck: 'Para resolver',
+  needsRetry: 'ARCA la rechazó',
+  lacksCredit: 'Falta la nota de crédito',
+  needsCredit: 'La venta se anuló y falta la nota de crédito',
+  settings: 'Configurar',
+  testMode: 'Estás en modo de prueba: estas facturas no tienen validez.',
+  test: 'Prueba',
+  notReady: 'Esta PC todavía no puede facturar. Hay que cargar los datos del negocio y conectarla con ARCA.',
+  prepare: 'Prepararla',
+  pendingCount: (count: number) =>
+    count === 1 ? 'Hay 1 factura esperando a ARCA. Se manda sola.' : `Hay ${count} facturas esperando a ARCA. Se mandan solas.`,
+  sendNow: 'Mandar ahora',
+
+  pendingSince: (when: string) => `Hay facturas sin mandar a ARCA desde el ${when}.`,
+  toCheckCount: (count: number) => (count === 1 ? 'Hay 1 factura para resolver.' : `Hay ${count} facturas para resolver.`),
+  certificateEnds: (day: string) => `El certificado de ARCA de esta PC vence el ${day}. Pedí otro antes, o no vas a poder facturar.`,
+  certificateEnded: 'El certificado de ARCA de esta PC venció. Hasta que cargues otro no se puede facturar.',
+  see: 'Ver',
+
+  make: 'Facturar',
+  makeCredit: 'Hacer nota de crédito',
+  makeAgain: 'Facturar de nuevo',
+  creditQuestion: '¿Hacer la nota de crédito?',
+  creditWarning: (number: string) => `Anula la factura ${number} en ARCA. No se puede deshacer.`,
+  creditConfirm: 'Hacerla',
+  cancelledSale: 'Esta venta ya tiene factura. Después de anularla, hacé la nota de crédito desde acá.',
+  customer: 'Cliente',
+  finalConsumer: 'Consumidor final',
+  withDni: 'Con DNI',
+  withCuit: 'Con CUIT',
+  dni: 'DNI',
+  cuit: 'CUIT',
+  cuitHint: 'Son 11 números.',
+  invalidCuit: 'No es un CUIT. Fijate si falta o sobra un número',
+  invalidDni: 'No es un DNI',
+  customerName: 'Nombre',
+  address: 'Domicilio',
+  condition: 'Ante el IVA',
+  conditions: {
+    1: 'Responsable inscripto',
+    4: 'Exento',
+    5: 'Consumidor final',
+    6: 'Monotributo',
+    7: 'No categorizado',
+    13: 'Monotributo social',
+    15: 'No alcanzado',
+    16: 'Monotributo promovido',
+  } as Record<number, string>,
+
+  waiting: 'Esperando a ARCA. Podés seguir vendiendo: se manda sola.',
+  waitingElsewhere: (name: string) => (name ? `La manda ${name}, que es donde se pidió.` : 'La manda la PC donde se pidió.'),
+  rejected: 'ARCA la rechazó, así que no vale. Corregí lo que dice y facturá la venta de nuevo.',
+  discarded: 'Se descartó antes de mandarla a ARCA.',
+  arcaSays: 'ARCA dice',
+  discard: 'Descartar',
+  discardQuestion: '¿Descartar la factura?',
+  discardWarning: 'Todavía no se mandó a ARCA. Después podés facturar la venta de nuevo.',
+  print: 'Imprimir',
+  seeSale: 'Ver la venta',
+
+  paper: {
+    code: (code: string) => `Cód. ${code}`,
+    noValue: 'Sin validez: es una prueba',
+    cuit: 'CUIT',
+    grossIncome: 'Ingresos brutos',
+    startedOn: 'Inicio de actividades',
+    number: 'Nº',
+    day: 'Fecha',
+    toFinalConsumer: 'A consumidor final',
+    credited: 'Anula la factura',
+    vat: (rate: string) => `IVA ${rate}`,
+    exempt: 'Exento',
+    net: 'Neto gravado',
+    rounding: 'Redondeo',
+    total: 'Total',
+    transparency: 'Régimen de Transparencia Fiscal al Consumidor (Ley 27.743)',
+    containedVat: 'IVA contenido',
+    creditLegend:
+      'El crédito fiscal discriminado en el presente comprobante, sólo podrá ser computado a efectos del Régimen de Sostenimiento e Inclusión Fiscal para Pequeños Contribuyentes de la Ley Nº 27.618',
+    authorized: 'Comprobante autorizado por ARCA',
+    cae: 'CAE',
+    caeDue: 'Vencimiento del CAE',
+    qr: 'Código QR para verificar la factura en ARCA',
+  },
+
+  help: {
+    open: 'Ayuda',
+    title: 'Ayuda de facturación',
+    check: 'Comprobar en ARCA',
+    sections: helpSections,
+  },
+
+  configure: {
+    title: 'Configurar la facturación',
+    business: 'Datos del negocio',
+    businessExplanation: 'Salen en cada factura, así que tienen que ser los que figuran en ARCA. Valen para todas las PCs.',
+    issuerCondition: 'El negocio es',
+    issuerConditions: { monotributo: 'Monotributista', registered: 'Responsable inscripto' },
+    issuerConditionHint: 'Un monotributista hace facturas C. Un responsable inscripto, A y B. Si no sabés, preguntale a tu contador.',
+    chooseCondition: 'Elegí uno',
+    name: 'Razón social',
+    grossIncome: 'Ingresos brutos',
+    startedOn: 'Inicio actividad',
+    identifyFrom: 'Identificar desde',
+    identifyFromHint: 'Pide DNI o CUIT desde ese total. ARCA lo cambia cada tanto.',
+    defaultVat: 'IVA si el producto no dice',
+    defaultVatHint:
+      'El IVA de cada producto sale del impuesto de su precio que empieza con IVA, como IVA o IVA_REDUCIDO. Si uno empieza con EXENTO, no lleva.',
+    exempt: 'Exento',
+    saved: 'Guardado',
+    leaveWarning: 'Se pierde lo que cambiaste en los datos del negocio.',
+    connection: 'Conexión con ARCA',
+    connectionExplanation: 'Es de esta PC. Cada PC que factura necesita su propio certificado y su propio punto de venta.',
+    saveFirst: 'Primero guardá los datos del negocio.',
+    environment: 'Facturas',
+    environments: { test: 'De prueba', production: 'De verdad' },
+    testExplanation: 'Las de prueba no tienen validez. Sirven para ver que todo ande antes de empezar.',
+    productionExplanation: 'Cada factura que hagas queda registrada en ARCA.',
+    productionQuestion: '¿Empezar a facturar de verdad?',
+    productionWarning: 'Desde ahora, cada factura que hagas en esta PC queda registrada en ARCA a nombre del negocio.',
+    productionConfirm: 'Empezar',
+    steps: {
+      request: 'Guardá el pedido de certificado de esta PC. Es un archivo que no tiene nada secreto.',
+      upload: {
+        test: 'En ARCA, entrá a WSASS y creá un certificado con ese pedido. Después autorizalo para el servicio wsfe.',
+        production:
+          'En ARCA, entrá a Administración de Certificados Digitales, agregá un alias y subí ese pedido. Después, en Administrador de Relaciones, asociá el alias con Facturación Electrónica.',
+      },
+      certificate: 'Cargá acá el certificado que te dio ARCA.',
+      point: {
+        test: 'Escribí un punto de venta. Para las pruebas sirve cualquiera, como 1.',
+        production: 'Creá en ARCA un punto de venta para Web Services, y escribí acá su número. No puede ser el del facturador de ARCA.',
+      },
+      check: 'Probá la conexión.',
+    },
+    saveRequest: 'Guardar el pedido',
+    guide: 'Ver la guía de ARCA',
+    loadCertificate: 'Cargar el certificado',
+    certificateUntil: (day: string) => `Cargado. Sirve hasta el ${day}.`,
+    point: 'Punto de venta',
+    invalidPoint: 'Escribí un número entre 1 y 99998',
+    check: 'Probar la conexión',
+    checking: 'Preguntándole a ARCA…',
+    works: 'Funciona. Esta PC ya puede facturar.',
+    pointMissing: (point: number, points: string) =>
+      points
+        ? `ARCA respondió, pero no tiene el punto de venta ${point} para Web Services. Tiene: ${points}.`
+        : `ARCA respondió, pero el negocio todavía no tiene un punto de venta para Web Services.`,
+  },
+}

@@ -42,13 +42,15 @@ func ReadDigest(ctx context.Context, db *sql.DB) (Digest, error) {
 		settings, settingsErr := queries.GetPaymentSettings(ctx)
 		// They are too many to read them all, and one that is there says the same everywhere.
 		sales, salesErr := queries.CountSales(ctx)
-		if err := errors.Join(productsErr, variablesErr, settingsErr, salesErr); err != nil {
+		issuer, issuerErr := queries.GetInvoiceSettings(ctx)
+		invoices, invoicesErr := queries.CountInvoicesByStatus(ctx)
+		if err := errors.Join(productsErr, variablesErr, settingsErr, salesErr, issuerErr, invoicesErr); err != nil {
 			return fmt.Errorf("read what the tables say: %w", err)
 		}
 
 		var sourceErr, tablesErr error
 		digest.Source, sourceErr = sumUp(database.SchemaVersion(), progress, unapplied)
-		digest.Tables, tablesErr = sumUp(products, variables, settings, sales)
+		digest.Tables, tablesErr = sumUp(products, variables, settings, sales, issuer, invoices)
 		return errors.Join(sourceErr, tablesErr)
 	})
 	if err != nil {

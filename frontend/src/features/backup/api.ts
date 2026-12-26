@@ -5,6 +5,7 @@ import type {
   BackupResponse,
   RepairResponse,
   RestoreInput,
+  RestoreResponse,
 } from '$contract'
 import { getJson, request } from '$shared/api/client'
 import { damage } from '$shared/api/damage.svelte'
@@ -32,11 +33,12 @@ export async function getCopies(folder: string): Promise<BackupCopy[]> {
   return (await getJson<BackupCopiesResponse>(`/api/backup/copies?${query}`, FOLDER_TIMEOUT_MS)).copies
 }
 
-/** Puts the data of a copy in the place of that of this PC. */
-export async function restoreCopy(folder: string, name: string): Promise<void> {
+/** Puts the data of a copy in the place of that of this PC, and returns how many photos were not found. */
+export async function restoreCopy(folder: string, name: string): Promise<number> {
   const input: RestoreInput = { folder, name }
-  await request('POST', '/api/backup/restore', input, RESTORE_TIMEOUT_MS)
+  const response = await request('POST', '/api/backup/restore', input, RESTORE_TIMEOUT_MS)
   damage.forget()
+  return ((await response.json()) as RestoreResponse).missingPhotos
 }
 
 /** Recovers what can still be read of the data of this PC, and returns what cannot. */

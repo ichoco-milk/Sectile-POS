@@ -4,6 +4,7 @@
   import { DevicesScreen, PairingNotice, watchNetwork } from '$features/devices'
   import { HomeScreen } from '$features/home'
   import { DeletedProductsScreen, InventoryScreen, ProductScreen, SeparateScreen } from '$features/inventory'
+  import { InvoiceScreen, InvoiceSettingsScreen, InvoicesScreen } from '$features/invoices'
   import { LogsScreen } from '$features/logs'
   import { MergeScreen } from '$features/merge'
   import { PaymentsScreen } from '$features/payments'
@@ -20,6 +21,9 @@
     [paths.sell]: SellScreen,
     [paths.sales]: SalesScreen,
     [paths.sale]: SaleScreen,
+    [paths.invoices]: InvoicesScreen,
+    [paths.invoice]: InvoiceScreen,
+    [paths.invoiceSettings]: InvoiceSettingsScreen,
     [paths.payments]: PaymentsScreen,
     [paths.inventory]: InventoryScreen,
     [paths.product]: ProductScreen,

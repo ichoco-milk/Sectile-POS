@@ -152,6 +152,8 @@ var tables = map[string]string{
 	"stock_moves":       "SELECT * FROM stock_moves WHERE units <> 0 ORDER BY product_id",
 	"variables":         "SELECT * FROM variables ORDER BY id",
 	"payment_settings":  "SELECT * FROM payment_settings",
+	"invoice_settings":  "SELECT * FROM invoice_settings",
+	"invoices":          "SELECT * FROM invoices ORDER BY id",
 	"devices":           "SELECT * FROM devices ORDER BY id",
 	"members":           "SELECT * FROM members ORDER BY network_id, device_id, run_id, number",
 	"sales":             "SELECT * FROM sales WHERE is_example = 0 ORDER BY id",

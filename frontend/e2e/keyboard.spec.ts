@@ -17,12 +17,13 @@ test('places the options of a menu like the numpad', async ({ page }) => {
   await page.setViewportSize({ width: 480, height: 700 })
   await page.goto('/')
   const box = async (name: string) => (await page.getByText(name, { exact: true }).locator('..').boundingBox())!
-  const [sell, payments, devices, inventory, settings] = await Promise.all(
-    ['Empezar a vender', 'Métodos de pago', 'Equipos', 'Inventario', 'Configuración'].map(box),
+  const [sell, invoices, payments, devices, inventory, settings] = await Promise.all(
+    ['Empezar a vender', 'Facturación', 'Métodos de pago', 'Equipos', 'Inventario', 'Configuración'].map(box),
   )
 
   expect(sell.y).toBeLessThan(payments.y)
-  expect(sell.width).toBeGreaterThan(payments.width * 3)
+  expect(sell.width).toBeGreaterThan(payments.width * 2)
+  expect([invoices.x, invoices.y]).toEqual([inventory.x, sell.y])
   expect([devices.y, inventory.y]).toEqual([payments.y, payments.y])
   expect(payments.x).toBeLessThan(devices.x)
   expect(devices.x).toBeLessThan(inventory.x)

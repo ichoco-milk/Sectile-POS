@@ -16,10 +16,12 @@ import (
 
 	"pos/internal/api"
 	"pos/internal/applog"
+	"pos/internal/arca"
 	"pos/internal/backup"
 	"pos/internal/barcodes"
 	"pos/internal/database"
 	"pos/internal/devices"
+	"pos/internal/invoices"
 	"pos/internal/network"
 	"pos/internal/rebuild"
 )
@@ -83,6 +85,13 @@ func run(dir string, logs *applog.Log) error {
 		return fmt.Errorf("prepare the network: %w", err)
 	}
 
+	keyring, err := invoices.OpenKeyring(dir)
+	if err != nil {
+		// Selling does not need it.
+		slog.Error("key of ARCA not read", "error", err)
+	}
+	office := invoices.NewOffice(connection, keyring, arca.NewClient, backendLogger)
+
 	apiHandler := api.NewHandler(api.Dependencies{
 		Logger:         backendLogger,
 		FrontendLogger: logger.With(applog.SourceKey, applog.SourceFrontend),
@@ -90,6 +99,7 @@ func run(dir string, logs *applog.Log) error {
 		Database:       connection,
 		BarcodeFinder:  barcodes.NewFinder(http.DefaultClient, backendLogger),
 		Backups:        backups,
+		Invoices:       office,
 		Network:        node,
 	})
 
@@ -123,6 +133,7 @@ func run(dir string, logs *applog.Log) error {
 	// The last copy is made with the window already closed, and after getting the last changes of the other PCs.
 	defer backups.Start()()
 	defer node.Start()()
+	defer office.Start()()
 	defer rebuild.Start(connection, node.Doubts())()
 
 	app.Window.NewWithOptions(application.WebviewWindowOptions{

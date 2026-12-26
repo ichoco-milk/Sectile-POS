@@ -145,9 +145,9 @@
 
 <ConfirmDialog
   bind:this={leaveDialog}
-  question={t.leaveQuestion}
+  question={i18n.t.common.leaveQuestion}
   warning={t.leaveWarning}
-  confirmLabel={t.leaveConfirm}
+  confirmLabel={i18n.t.common.leaveConfirm}
   action={async () => {}}
   onsuccess={() => (location.hash = leaveHref)}
 />

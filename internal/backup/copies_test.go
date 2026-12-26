@@ -2,12 +2,16 @@ package backup
 
 import (
 	"database/sql"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
 	"testing"
 	"time"
+
+	"pos/internal/database"
+	"pos/internal/products"
 )
 
 func TestReadName(t *testing.T) {
@@ -156,5 +160,62 @@ func TestList(t *testing.T) {
 	}
 	if _, err := List(filepath.Join(folder, "missing")); err != ErrFolderNotFound {
 		t.Errorf("a missing folder gives %v", err)
+	}
+}
+
+func TestEachPhotoIsCopiedOnce(t *testing.T) {
+	folder := t.TempDir()
+	photoNames := func() []string { return fileNames(t, filepath.Join(folder, "pos-photos")) }
+	keeper, db := newKeeper(t)
+	first := addPhoto(t, db, "Lápiz", 1)
+	name := copyAs(t, keeper, db, folder, "2026-03-01-090000")
+	if got := photoNames(); !slices.Equal(got, []string{first.hash + ".png"}) {
+		t.Fatalf("photos = %q", got)
+	}
+	copied, err := database.Read(filepath.Join(folder, name))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer copied.Close()
+	if _, err := products.GetImage(t.Context(), copied, first.hash); !errors.Is(err, products.ErrNoImage) {
+		t.Errorf("the photo in the copy: got %v, want none", err)
+	}
+
+	// One that is there is not written again, unless a cut left only a part of it.
+	path := filepath.Join(folder, "pos-photos", first.hash+".png")
+	old := time.Date(2026, 3, 1, 9, 0, 0, 0, time.UTC)
+	if err := os.Chtimes(path, old, old); err != nil {
+		t.Fatal(err)
+	}
+	second := addPhoto(t, db, "Goma", 2)
+	copyAs(t, keeper, db, folder, "2026-03-02-090000")
+	if info, err := os.Stat(path); err != nil || !info.ModTime().Equal(old) {
+		t.Errorf("the first photo was written again: %v", err)
+	}
+	if got := photoNames(); len(got) != 2 || !slices.Contains(got, second.hash+".png") {
+		t.Errorf("photos = %q", got)
+	}
+	if err := os.WriteFile(path, first.content[:100], 0o600); err != nil {
+		t.Fatal(err)
+	}
+	copyAs(t, keeper, db, folder, "2026-03-03-090000")
+	if got, err := os.ReadFile(path); err != nil || !slices.Equal(got, first.content) {
+		t.Errorf("the photo that was cut has %d bytes, %v", len(got), err)
+	}
+}
+
+func TestThereIsNoCopyWithoutItsPhotos(t *testing.T) {
+	folder := t.TempDir()
+	keeper, db := newKeeper(t)
+	addPhoto(t, db, "Lápiz", 1)
+	// A file with that name does not let make the folder.
+	if err := os.WriteFile(filepath.Join(folder, "pos-photos"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := keeper.copyTo(t.Context(), db, folder, 1); !errors.Is(err, ErrFolderNotWritable) {
+		t.Errorf("got %v", err)
+	}
+	if names := fileNames(t, folder); len(names) != 0 {
+		t.Errorf("copies = %q", names)
 	}
 }

@@ -1,7 +1,8 @@
 <script lang="ts">
-  import { Banknote, Monitor, Package, ReceiptText, Settings, ShoppingCart, Variable } from '@lucide/svelte'
+  import { Banknote, FileCheck, Monitor, Package, ReceiptText, Settings, ShoppingCart, Variable } from '@lucide/svelte'
   import { BackupNotice } from '$features/backup'
   import { network } from '$features/devices'
+  import { InvoiceNotice } from '$features/invoices'
   import { ReviewNotice } from '$features/review'
   import { cart } from '$features/sales'
   import { i18n } from '$shared/i18n/i18n.svelte'
@@ -24,13 +25,14 @@
 
   const options: KeypadOption[] = $derived([
     {
-      digits: ['7', '8', '9'],
+      digits: ['7', '8'],
       label: t.sell,
       value: cart.items.length > 0 ? t.unfinishedSale : undefined,
       Icon: ShoppingCart,
       primary: true,
       href: hrefTo(paths.sell),
     },
+    { digits: ['9'], label: t.invoices, Icon: FileCheck, tone: 'pink', href: hrefTo(paths.invoices) },
     { digits: ['4'], label: t.paymentMethods, Icon: Banknote, tone: 'violet', href: hrefTo(paths.payments) },
     { digits: ['5'], label: t.devices, value: devices, Icon: Monitor, tone: 'blue', href: hrefTo(paths.devices) },
     { digits: ['6'], label: t.inventory, Icon: Package, tone: 'amber', href: hrefTo(paths.inventory) },
@@ -45,6 +47,7 @@
   <ClockNotice />
   <BackupNotice />
   <ReviewNotice />
+  <InvoiceNotice />
   <KeypadGrid {options} />
   <DatabaseStatus />
 </Screen>

@@ -33,7 +33,7 @@ test('copies the data to a folder, and recovers what was there', async ({ page, 
   await expect(copies).toHaveCount(1)
 
   // Only the last one of each day is kept, so this makes it that of another day.
-  const [today] = readdirSync(folder)
+  const today = readdirSync(folder).find((name) => name.endsWith('.db'))!
   renameSync(join(folder, today), join(folder, today.replace(/\d{4}-\d{2}-\d{2}-\d{6}/, '2026-03-01-090000')))
   await createProduct(request, 'Goma')
   await page.reload()
@@ -135,4 +135,19 @@ test('the dialog of Windows chooses the folder', async ({ page, request }) => {
   await expect(folderField(page)).toHaveValue(folder)
   await expect(page.getByRole('listitem')).toHaveCount(1)
   expect(failures).toHaveLength(0)
+})
+
+test('says how many photos are not beside the copy', async ({ page, request }) => {
+  const image = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='
+  await createProduct(request, 'Lápiz', { image })
+  await page.goto('/#/settings/backup')
+  await copyTo(page, folder)
+  expect(readdirSync(join(folder, 'pos-photos'))).toHaveLength(1)
+
+  // This PC has the photo, so it would not miss it.
+  await page.route('/api/backup/restore', (route) => route.fulfill({ json: { missingPhotos: 1 } }))
+  await page.getByRole('listitem').getByRole('button').click()
+  await page.keyboard.press('Enter')
+  await expect(page.getByText('1 producto quedó sin foto.')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Copia de seguridad' })).toBeVisible()
 })

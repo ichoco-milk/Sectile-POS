@@ -11,6 +11,7 @@ import (
 
 	"pos/internal/payments"
 	"pos/internal/store"
+	"pos/internal/variables"
 )
 
 const PageSize = 50
@@ -202,3 +203,35 @@ func GetDay(ctx context.Context, db *sql.DB, date string, requested int64) (Day,
 	}
 	return day, nil
 }
+
+// Sold is something that a sale sold, with the taxes that its price had in it then.
+type Sold struct {
+	Item
+	Taxes []variables.Tax
+}
+
+// ListSold returns what a sale sold, or nothing if it only sold examples.
+func ListSold(ctx context.Context, queries *store.Queries, id string) ([]Sold, error) {
+	data, err := queries.GetSaleEvent(ctx, id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("read what sale %s sold: %w", id, err)
+	}
+	var sale made
+	if err := json.Unmarshal([]byte(data), &sale); err != nil {
+		return nil, fmt.Errorf("read what sale %s sold: %w", id, err)
+	}
+	list := make([]Sold, len(sale.Items))
+	for i, item := range sale.Items {
+		list[i].Item = Item{item.ProductID, item.Name, item.Quantity, item.PriceCents}
+		for _, tax := range item.Taxes {
+			list[i].Taxes = append(list[i].Taxes, variables.Tax(tax))
+		}
+	}
+	return list, nil
+}
+
+// FormatTicket writes what people call a sale by, as in "A-0012".
+func FormatTicket(letter string, number int64) string { return ticket{letter, number}.String() }

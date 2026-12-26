@@ -2,7 +2,8 @@ import type { Crop } from './crop'
 
 /** The biggest side of a saved photo. */
 export const PHOTO_SIDE = 512
-const QUALITY = 0.85
+/** At this size, 0.85 looks the same and weighs a third more. */
+const QUALITY = 0.75
 
 /**
  * Makes a photo small enough for the grid, since those of a phone weigh several

@@ -3,6 +3,7 @@ package rebuild
 import (
 	"database/sql"
 	"fmt"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"slices"
@@ -12,9 +13,12 @@ import (
 
 	"github.com/google/uuid"
 
+	"pos/internal/arca"
+	"pos/internal/arca/arcatest"
 	"pos/internal/database"
 	"pos/internal/devices"
 	"pos/internal/events"
+	"pos/internal/invoices"
 	"pos/internal/payments"
 	"pos/internal/products"
 	"pos/internal/replication"
@@ -185,6 +189,36 @@ func (p *pc) files() []string {
 	return names
 }
 
+// invoice gets the invoice of a sale authorized.
+func (p *pc) invoice(saleID string) {
+	p.t.Helper()
+	ctx, server := p.t.Context(), arcatest.New(p.t)
+	issuer := invoices.Issuer{
+		Condition: invoices.IssuerMonotributo, CUIT: "20123456786", Name: "Kiosco", Address: "Mitre 1", GrossIncome: "1", StartedOn: "2020-03-01",
+	}
+	p.check(invoices.SaveSettings(ctx, p.db(), invoices.Settings{Issuer: issuer, IdentifyFromCents: 500_000, DefaultVAT: 1_050}))
+	keyring, err := invoices.OpenKeyring(p.t.TempDir())
+	p.check(err)
+	request, err := keyring.NewRequest(true, issuer)
+	p.check(err)
+	certificate, err := server.Issue(request, time.Now().AddDate(1, 0, 0))
+	p.check(err)
+	p.check(keyring.SetCertificate(true, certificate, issuer.CUIT))
+	office := invoices.NewOffice(p.connection, keyring, func(bool) *arca.Client { return server.Client() }, slog.New(slog.DiscardHandler))
+	p.check(office.SetPointOfSale(ctx, p.db(), true, 5))
+	id, err := office.Request(ctx, p.db(), saleID, invoices.Receiver{DocType: arca.DocNone, Condition: arca.ConditionFinalConsumer})
+	p.check(err)
+	defer office.Start()()
+	for deadline := time.Now().Add(20 * time.Second); time.Now().Before(deadline); time.Sleep(5 * time.Millisecond) {
+		invoice, err := office.Get(ctx, p.db(), id)
+		p.check(err)
+		if invoice.Status == invoices.StatusAuthorized {
+			return
+		}
+	}
+	p.t.Fatal("the invoice was not authorized")
+}
+
 // fill leaves something in every table.
 func (p *pc) fill() (productID string) {
 	p.t.Helper()
@@ -196,7 +230,7 @@ func (p *pc) fill() (productID string) {
 	_, err := devices.Admit(ctx, p.db(), p.Identity, p.ID, "Caja 1")
 	p.check(err)
 	p.check(sales.Cancel(ctx, p.db(), p.sell(productID, other)))
-	p.sell(productID)
+	p.invoice(p.sell(productID))
 	p.check(products.CreateExamples(ctx, p.db(), 2))
 	var example string
 	p.check(p.db().QueryRowContext(ctx, "SELECT id FROM products WHERE is_example = 1").Scan(&example))

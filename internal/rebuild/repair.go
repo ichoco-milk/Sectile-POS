@@ -13,7 +13,7 @@ import (
 	"pos/internal/database"
 	"pos/internal/devices"
 	"pos/internal/events"
-	"pos/internal/products"
+	"pos/internal/photos"
 	"pos/internal/replication"
 	"pos/internal/store"
 )
@@ -72,7 +72,11 @@ func salvage(ctx context.Context, connection *database.Connection, damaged *page
 	if loss.Events, err = recoverEvents(ctx, damaged, made, connection.DeviceID()); err != nil {
 		return Loss{}, fmt.Errorf("recover the events: %w", err)
 	}
-	if loss.Images, err = recoverImages(ctx, damaged, made); err != nil {
+	sources := []photos.Source{damaged.image}
+	if damaged.folder != nil {
+		sources = append(sources, photos.In(damaged.folder.Path))
+	}
+	if loss.Images, err = photos.Recover(ctx, made, sources...); err != nil {
 		return Loss{}, fmt.Errorf("recover the photos: %w", err)
 	}
 	if err := recoverOwn(ctx, damaged, made, connection.DeviceID()); err != nil {
@@ -232,28 +236,6 @@ func receive(ctx context.Context, damaged *pages, made *sql.DB, batch replicatio
 	}
 	_, err := replication.Receive(ctx, made, batch)
 	return err
-}
-
-// recoverImages returns how many are still missing.
-func recoverImages(ctx context.Context, damaged *pages, made *sql.DB) (missing int, err error) {
-	hashes, err := products.ListMissingImages(ctx, made)
-	if err != nil {
-		return 0, err
-	}
-	for _, hash := range hashes {
-		content, err := damaged.image(hash)
-		if err != nil {
-			missing++
-			continue
-		}
-		err = products.SaveMissingImage(ctx, made, hash, content)
-		if errors.Is(err, products.ErrInvalid) {
-			missing++
-		} else if err != nil {
-			return 0, err
-		}
-	}
-	return missing, nil
 }
 
 // recoverOwn gives the new database what no event says: the network of this PC, and the folder of its copies.
