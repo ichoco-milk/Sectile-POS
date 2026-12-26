@@ -48,7 +48,7 @@ INSERT INTO sales (id, ticket_letter, ticket_number, sold_at, day, is_example) V
 INSERT INTO sale_items (sale_id, position, product_id, name, quantity, price_cents) VALUES (?, ?, ?, ?, ?, ?);
 
 -- name: CreatePayment :exec
-INSERT INTO payments (sale_id, position, method, amount_cents, received_cents) VALUES (?, ?, ?, ?, ?);
+INSERT INTO payments (sale_id, position, method, amount_cents, received_cents, transfer_id) VALUES (?, ?, ?, ?, ?, ?);
 
 -- name: CancelSale :exec
 UPDATE sales SET cancelled_at = ? WHERE id = ?;

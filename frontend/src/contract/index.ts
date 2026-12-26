@@ -110,6 +110,37 @@ export interface BarcodeProductsResponse {
   products: Product[];
 }
 /**
+ * PendingSitesResponse says how the search of a barcode on the internet is going.
+ */
+export interface PendingSitesResponse {
+  /**
+   * Sites are those that did not answer yet, by preference. It is empty if nobody is searching.
+   */
+  sites: string[];
+}
+/**
+ * OffersResponse is what a store sells of what was searched. It is empty if it sells nothing.
+ */
+export interface OffersResponse {
+  offers: Offer[];
+}
+/**
+ * Offer is at what price a store sells a product today.
+ */
+export interface Offer {
+  name: string;
+  barcode: string;
+  priceCents: number /* int64 */;
+  /**
+   * URL is the page of the product. It is empty if it has none.
+   */
+  url: string;
+  /**
+   * ChainCount is how many chains the price is the median of, or 0 if it is that of the store.
+   */
+  chainCount: number /* int64 */;
+}
+/**
  * BarcodeMatch is what the internet knows about a barcode.
  */
 export interface BarcodeMatch {
@@ -174,16 +205,21 @@ export const ErrorCodeInvoiceNotReady = "invoice_not_ready";
 export const ErrorCodeInvoiceSent = "invoice_sent";
 export const ErrorCodeLimitReached = "limit_reached";
 export const ErrorCodeLogsUnavailable = "logs_unavailable";
+export const ErrorCodeMercadoPagoUnavailable = "mercadopago_unavailable";
+export const ErrorCodeMercadoPagoToken = "mercadopago_token";
+export const ErrorCodeMercadoPagoOffline = "mercadopago_offline";
+export const ErrorCodeMercadoPagoNotConnected = "mercadopago_not_connected";
 export const ErrorCodeNameTaken = "name_taken";
 export const ErrorCodeNotFound = "not_found";
 export const ErrorCodeOtherNetwork = "other_network";
 export const ErrorCodePointTaken = "point_taken";
 export const ErrorCodeSaleCancelled = "sale_cancelled";
 export const ErrorCodeSaleExists = "sale_exists";
+export const ErrorCodeTransferUsed = "transfer_used";
 export const ErrorCodeVariableCycle = "variable_cycle";
 export const ErrorCodeVATUnknown = "vat_unknown";
 export const ErrorCodeVersionsDiffer = "versions_differ";
-export type ErrorCode = typeof ErrorCodeAddressInvalid | typeof ErrorCodeAlreadySettled | typeof ErrorCodeArcaCertificate | typeof ErrorCodeArcaClock | typeof ErrorCodeArcaLoggedIn | typeof ErrorCodeArcaNotLinked | typeof ErrorCodeArcaOffline | typeof ErrorCodeArcaRefused | typeof ErrorCodeArcaUnavailable | typeof ErrorCodeBarcodeTaken | typeof ErrorCodeCertificateInvalid | typeof ErrorCodeCertificateOther | typeof ErrorCodeCodeExpired | typeof ErrorCodeCodeWrong | typeof ErrorCodeCopyNewer | typeof ErrorCodeCopyUnusable | typeof ErrorCodeCustomerUnidentified | typeof ErrorCodeDatabaseDamaged | typeof ErrorCodeDatabaseUnavailable | typeof ErrorCodeDeviceBusy | typeof ErrorCodeDeviceLocked | typeof ErrorCodeDeviceNotCopied | typeof ErrorCodeDeviceNotFound | typeof ErrorCodeDeviceNotReady | typeof ErrorCodeDiskFull | typeof ErrorCodeFolderNotFound | typeof ErrorCodeFolderNotWritable | typeof ErrorCodeInternal | typeof ErrorCodeInternetUnavailable | typeof ErrorCodeInvalidRequest | typeof ErrorCodeInvoiceEmpty | typeof ErrorCodeInvoiceNotReady | typeof ErrorCodeInvoiceSent | typeof ErrorCodeLimitReached | typeof ErrorCodeLogsUnavailable | typeof ErrorCodeNameTaken | typeof ErrorCodeNotFound | typeof ErrorCodeOtherNetwork | typeof ErrorCodePointTaken | typeof ErrorCodeSaleCancelled | typeof ErrorCodeSaleExists | typeof ErrorCodeVariableCycle | typeof ErrorCodeVATUnknown | typeof ErrorCodeVersionsDiffer;
+export type ErrorCode = typeof ErrorCodeAddressInvalid | typeof ErrorCodeAlreadySettled | typeof ErrorCodeArcaCertificate | typeof ErrorCodeArcaClock | typeof ErrorCodeArcaLoggedIn | typeof ErrorCodeArcaNotLinked | typeof ErrorCodeArcaOffline | typeof ErrorCodeArcaRefused | typeof ErrorCodeArcaUnavailable | typeof ErrorCodeBarcodeTaken | typeof ErrorCodeCertificateInvalid | typeof ErrorCodeCertificateOther | typeof ErrorCodeCodeExpired | typeof ErrorCodeCodeWrong | typeof ErrorCodeCopyNewer | typeof ErrorCodeCopyUnusable | typeof ErrorCodeCustomerUnidentified | typeof ErrorCodeDatabaseDamaged | typeof ErrorCodeDatabaseUnavailable | typeof ErrorCodeDeviceBusy | typeof ErrorCodeDeviceLocked | typeof ErrorCodeDeviceNotCopied | typeof ErrorCodeDeviceNotFound | typeof ErrorCodeDeviceNotReady | typeof ErrorCodeDiskFull | typeof ErrorCodeFolderNotFound | typeof ErrorCodeFolderNotWritable | typeof ErrorCodeInternal | typeof ErrorCodeInternetUnavailable | typeof ErrorCodeInvalidRequest | typeof ErrorCodeInvoiceEmpty | typeof ErrorCodeInvoiceNotReady | typeof ErrorCodeInvoiceSent | typeof ErrorCodeLimitReached | typeof ErrorCodeLogsUnavailable | typeof ErrorCodeMercadoPagoUnavailable | typeof ErrorCodeMercadoPagoToken | typeof ErrorCodeMercadoPagoOffline | typeof ErrorCodeMercadoPagoNotConnected | typeof ErrorCodeNameTaken | typeof ErrorCodeNotFound | typeof ErrorCodeOtherNetwork | typeof ErrorCodePointTaken | typeof ErrorCodeSaleCancelled | typeof ErrorCodeSaleExists | typeof ErrorCodeTransferUsed | typeof ErrorCodeVariableCycle | typeof ErrorCodeVATUnknown | typeof ErrorCodeVersionsDiffer;
 /**
  * ErrorResponse is the body of every response that is not a success.
  */
@@ -902,6 +938,58 @@ export interface PaymentSettings {
    * 1 it is not rounded.
    */
   cashStepCents: number /* int64 */;
+  /**
+   * TransferAlias is what the customers transfer to: an alias, or the 22 digits of a CBU or CVU. It is
+   * empty until somebody writes it.
+   */
+  transferAlias: string;
+}
+/**
+ * PaymentAccount is the one of Mercado Pago where this PC sees the transfers arrive.
+ */
+export interface PaymentAccount {
+  isConnected: boolean;
+  /**
+   * Name is what its owner knows it by.
+   */
+  name: string;
+}
+/**
+ * PaymentAccountInput connects this PC. The token is never sent back.
+ */
+export interface PaymentAccountInput {
+  token: string;
+}
+/**
+ * Transfer is money that arrived to the account.
+ */
+export interface Transfer {
+  id: string;
+  amountCents: number /* int64 */;
+  arrivedAt: string;
+}
+/**
+ * RecentTransfersResponse has the last ones that arrived today, whatever they paid.
+ */
+export interface RecentTransfersResponse {
+  transfers: Transfer[];
+}
+/**
+ * TransferSearchResponse is what a customer may have paid with.
+ */
+export interface TransferSearchResponse {
+  /**
+   * Since is when the cashier started to wait, for Mercado Pago. The next search sends it.
+   */
+  since: string;
+  /**
+   * Transfers are of the exact amount, and paid no sale.
+   */
+  transfers: Transfer[];
+  /**
+   * IsSure tells that the only one of Transfers has to be of this customer. Otherwise the cashier says.
+   */
+  isSure: boolean;
 }
 
 //////////
@@ -1324,6 +1412,10 @@ export interface Payment {
    * wrote it.
    */
   receivedCents: number | null;
+  /**
+   * TransferID is that of the transfer that the app saw arrive. It is null if it saw none.
+   */
+  transferId: string | null;
 }
 
 //////////

@@ -2,6 +2,9 @@ import type {
   BarcodeMatch,
   BarcodeProductsResponse,
   FormulaAnalysis,
+  Offer,
+  OffersResponse,
+  PendingSitesResponse,
   ProductCreatedResponse,
   ProductInput,
   ProductsResponse,
@@ -32,6 +35,14 @@ export const getProductsByBarcode = (barcode: string) =>
 /** Returns what the internet knows about a barcode. */
 export const matchBarcode = (barcode: string) =>
   getJson<BarcodeMatch>(`/api/barcodes/${encodeURIComponent(barcode)}/match`, MATCH_TIMEOUT_MS)
+
+/** Returns the sites that the search of a barcode is still waiting for. */
+export const getPendingSites = async (barcode: string) =>
+  (await getJson<PendingSitesResponse>(`/api/barcodes/${encodeURIComponent(barcode)}/match/pending`)).sites
+
+/** Returns what one store sells with a barcode or with a name, with its price of today. */
+export const getOffers = async (store: string, query: { barcode: string } | { text: string }): Promise<Offer[]> =>
+  (await getJson<OffersResponse>(`/api/prices/${encodeURIComponent(store)}?${new URLSearchParams(query)}`)).offers
 
 /** Creates a product, or changes the one with that ID. It returns its ID. */
 export async function saveProduct(id: string | undefined, input: ProductInput): Promise<string> {

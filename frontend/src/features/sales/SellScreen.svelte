@@ -172,6 +172,7 @@
   bind:this={chargeDialog}
   totalCents={cart.totalCents}
   cashStepCents={settings?.cashStepCents ?? 1}
+  transferAlias={settings?.transferAlias ?? ''}
   onpay={pay}
   onclose={focusField}
 />

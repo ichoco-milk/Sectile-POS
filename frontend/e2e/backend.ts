@@ -46,6 +46,8 @@ export async function createVariable(request: APIRequestContext, name: string, f
  * it is given, and waits for `ready` before each answer.
  */
 export async function fakeInternet(page: Page, known: Record<string, Partial<BarcodeMatch>>, ready = Promise.resolve()) {
+  await page.route('**/api/prices/**', (route) => route.fulfill({ json: { offers: [] } }))
+  await page.route('**/api/barcodes/*/match/pending', (route) => route.fulfill({ json: { sites: [] } }))
   await page.route('**/api/barcodes/*/match', async (route) => {
     const barcode = new URL(route.request().url()).pathname.split('/').at(-2)!
     await ready

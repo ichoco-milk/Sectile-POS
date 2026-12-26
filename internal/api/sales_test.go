@@ -17,7 +17,7 @@ func TestSaleLifecycle(t *testing.T) {
 	product := createProduct(t, handler, `{"name":"Yerba","price":{"formula":"157.35"},"quantity":{"kind":"count","amount":5}}`)
 	const path = "/api/sales/" + saleID
 	body := `{"items":[{"productId":"` + product + `","name":"Yerba","quantity":2,"priceCents":15735}],` +
-		`"payments":[{"method":"cash","amountCents":31000,"receivedCents":50000}]}`
+		`"payments":[{"method":"cash","amountCents":31000,"receivedCents":50000,"transferId":null}]}`
 
 	var sale contract.Sale
 	response := send(handler, http.MethodPut, path, body)
@@ -99,9 +99,9 @@ func TestSalesOfExamplesAreDeletedWithThem(t *testing.T) {
 func TestPaymentSettings(t *testing.T) {
 	handler := newDatabaseHandler(t, filepath.Join(t.TempDir(), "pos.db"))
 	const path = "/api/payments/settings"
-	checkResponse(t, send(handler, http.MethodGet, path, ""), http.StatusOK, `{"cashStepCents":1000}`)
-	checkResponse(t, send(handler, http.MethodPut, path, `{"cashStepCents":1}`), http.StatusNoContent, "")
-	checkResponse(t, send(handler, http.MethodGet, path, ""), http.StatusOK, `{"cashStepCents":1}`)
+	checkResponse(t, send(handler, http.MethodGet, path, ""), http.StatusOK, `{"cashStepCents":1000,"transferAlias":""}`)
+	checkResponse(t, send(handler, http.MethodPut, path, `{"cashStepCents":1,"transferAlias":"kiosco.mp"}`), http.StatusNoContent, "")
+	checkResponse(t, send(handler, http.MethodGet, path, ""), http.StatusOK, `{"cashStepCents":1,"transferAlias":"kiosco.mp"}`)
 	checkResponse(t, send(handler, http.MethodPut, path, `{"cashStepCents":3}`), http.StatusBadRequest,
 		`{"error":{"code":"invalid_request","message":"invalid settings of payments: cash can be rounded to one of [1 1000 5000 10000] cents, got 3"}}`)
 }

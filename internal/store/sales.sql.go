@@ -57,7 +57,7 @@ func (q *Queries) CountSalesOfDay(ctx context.Context, day string) (CountSalesOf
 }
 
 const createPayment = `-- name: CreatePayment :exec
-INSERT INTO payments (sale_id, position, method, amount_cents, received_cents) VALUES (?, ?, ?, ?, ?)
+INSERT INTO payments (sale_id, position, method, amount_cents, received_cents, transfer_id) VALUES (?, ?, ?, ?, ?, ?)
 `
 
 type CreatePaymentParams struct {
@@ -66,6 +66,7 @@ type CreatePaymentParams struct {
 	Method        string
 	AmountCents   int64
 	ReceivedCents *int64
+	TransferID    *string
 }
 
 func (q *Queries) CreatePayment(ctx context.Context, arg CreatePaymentParams) error {
@@ -75,6 +76,7 @@ func (q *Queries) CreatePayment(ctx context.Context, arg CreatePaymentParams) er
 		arg.Method,
 		arg.AmountCents,
 		arg.ReceivedCents,
+		arg.TransferID,
 	)
 	return err
 }
@@ -217,7 +219,7 @@ func (q *Queries) GetSale(ctx context.Context, id string) (Sale, error) {
 }
 
 const listPayments = `-- name: ListPayments :many
-SELECT sale_id, position, method, amount_cents, received_cents FROM payments WHERE sale_id = ? ORDER BY position
+SELECT sale_id, position, method, amount_cents, received_cents, transfer_id FROM payments WHERE sale_id = ? ORDER BY position
 `
 
 func (q *Queries) ListPayments(ctx context.Context, saleID string) ([]Payment, error) {
@@ -235,6 +237,7 @@ func (q *Queries) ListPayments(ctx context.Context, saleID string) ([]Payment, e
 			&i.Method,
 			&i.AmountCents,
 			&i.ReceivedCents,
+			&i.TransferID,
 		); err != nil {
 			return nil, err
 		}

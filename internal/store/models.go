@@ -136,11 +136,13 @@ type Payment struct {
 	Method        string
 	AmountCents   int64
 	ReceivedCents *int64
+	TransferID    *string
 }
 
 type PaymentSetting struct {
 	ID            int64
 	CashStepCents int64
+	TransferAlias string
 }
 
 type Peer struct {

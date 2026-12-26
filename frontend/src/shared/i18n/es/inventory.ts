@@ -6,7 +6,8 @@ export const inventory = {
   withoutPrice: 'Sin precio',
   barcode: 'Código de barras',
   barcodeHint: 'Escanealo y buscamos el nombre y la foto. ¿No tiene? Enter.',
-  barcodeSearching: 'Buscando el nombre y la foto…',
+  barcodeSearching: (site: string | undefined) =>
+    site ? `Buscando el nombre y la foto en ${site}…` : 'Buscando el nombre y la foto…',
   /** Which sites knew the barcode, to credit them. Empty if none did. */
   barcodeMatched: (nameSource: string, photoSource: string) => {
     if (!nameSource && !photoSource) return 'No está en internet. Completalo a mano.'
@@ -17,6 +18,22 @@ export const inventory = {
   },
   barcodeFailed: (error: string) => `${error}. Completalo a mano.`,
   barcodeTaken: (product: string) => `Ya está en tu inventario: ${product}`,
+  onlinePrices: {
+    title: 'Precios online',
+    what: 'Código de barras o nombre',
+    search: 'Buscar',
+    searching: (store: string | undefined) => (store ? `Buscando en ${store}…` : 'Buscando…'),
+    yours: (price: string) => `Vos lo vendés a ${price}.`,
+    none: 'Ningún supermercado lo tiene a la venta.',
+    byName: 'Buscar por el nombre',
+    failed: (stores: string) => `Sin respuesta de ${stores}.`,
+    median: (site: string, count: number) => `${site}, precio del medio de ${count} cadenas`,
+    open: (store: string) => `Ver en ${store}`,
+    suggested: 'Sugerido',
+    belowCost: 'No cubre tu costo',
+    use: (price: string) => `Usar ${price}`,
+    explanation: 'El sugerido es el precio del medio, redondeado. Al usarlo queda como precio fijo.',
+  },
   openProduct: 'Abrir',
   name: 'Nombre',
   cost: 'Costo de compra',

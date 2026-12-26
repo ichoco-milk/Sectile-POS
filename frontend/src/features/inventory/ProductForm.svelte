@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Tag } from '@lucide/svelte'
+  import { Search, Tag } from '@lucide/svelte'
   import { untrack } from 'svelte'
   import {
     QuantityChangeKindCount,
@@ -24,6 +24,7 @@
   import { base64Of } from './photo'
   import PhotoField from './PhotoField.svelte'
   import PriceBreakdown from './PriceBreakdown.svelte'
+  import PriceSearchDialog from './PriceSearchDialog.svelte'
   import QuantityField from './QuantityField.svelte'
 
   type Props = {
@@ -55,6 +56,7 @@
 
   let nameField: TextField
   let costField: TextField
+  let priceDialog: PriceSearchDialog
 
   // What the last barcode filled in. It is the user's as soon as they change it.
   let filled = $state.raw<{ name: string; photo: string | null }>({ name: '', photo: null })
@@ -192,8 +194,9 @@
     />
     <QuantityField digit="2" initial={initial?.quantity ?? 0} bind:value={quantity} showsError={submitted} />
     <!-- Beside the text box, below the line of its label. -->
-    <div class="mt-7">
+    <div class="mt-7 flex flex-wrap items-start gap-3">
       <Button primary digit="3" submits={formId} label={i18n.t.common.save} />
+      <Button Icon={Search} action="search" label={t.onlinePrices.title} onclick={() => priceDialog.open()} />
     </div>
     <div class="col-span-2 flex flex-col gap-4">
       {#if initial && quantity?.kind === QuantityChangeKindCount && network.missing}
@@ -208,3 +211,13 @@
     <PhotoField bind:src={photo} />
   </div>
 </form>
+
+<!-- Out of the form, because it has one of its own. -->
+<PriceSearchDialog
+  bind:this={priceDialog}
+  {barcode}
+  {name}
+  costCents={cost}
+  priceCents={analysis?.calculation?.priceCents}
+  onuse={(cents) => (formula = formatForField(cents))}
+/>

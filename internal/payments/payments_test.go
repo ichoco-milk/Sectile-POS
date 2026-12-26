@@ -64,10 +64,24 @@ func TestSettings(t *testing.T) {
 		}
 	}
 
+	for _, alias := range []string{"corto", "con espacio", "uno.que.es.muy.largo.1", "ñandu.mp", "123456789012345678901"} {
+		if err := Save(t.Context(), db, Settings{CashStepCents: 1, TransferAlias: alias}); !errors.Is(err, ErrInvalid) {
+			t.Errorf("alias %q: got %v, want ErrInvalid", alias, err)
+		}
+	}
+	for _, alias := range []string{"0000003100012345678901", "kiosco.mp"} {
+		if err := Save(t.Context(), db, Settings{CashStepCents: 1, TransferAlias: alias}); err != nil {
+			t.Fatal(err)
+		}
+		checkSettings(t, db, Settings{CashStepCents: 1, TransferAlias: alias})
+	}
+
 	// The text is checked whole, because other PCs will read it and it can never change.
 	want := []string{
 		`{"id":"payment_settings","changes":{"cashStepCents":{"value":5000,"replaces":[]}}}`,
 		`{"id":"payment_settings","changes":{"cashStepCents":{"value":1,"replaces":["RUN:1"]}}}`,
+		`{"id":"payment_settings","changes":{"transferAlias":{"value":"0000003100012345678901","replaces":[]}}}`,
+		`{"id":"payment_settings","changes":{"transferAlias":{"value":"kiosco.mp","replaces":["RUN:3"]}}}`,
 	}
 	if got := recorded(t, db); !slices.Equal(got, want) {
 		t.Errorf("got\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))

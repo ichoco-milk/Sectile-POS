@@ -13,6 +13,7 @@ import (
 	"pos/internal/database"
 	"pos/internal/invoices"
 	"pos/internal/network"
+	"pos/internal/payments"
 	"pos/internal/products"
 )
 
@@ -27,6 +28,7 @@ type Dependencies struct {
 	Backups        *backup.Keeper
 	Invoices       *invoices.Office
 	Network        *network.Node
+	Transfers      *payments.Transfers
 }
 
 // NewHandler returns the handler for every /api/ route.
@@ -53,6 +55,8 @@ func NewHandler(deps Dependencies) http.Handler {
 	handleDB("GET /api/images/{hash}", handleGetImage(deps.Logger))
 	handleDB("GET /api/barcodes/{barcode}/products", handleListBarcodeProducts(deps.Logger))
 	mux.Handle("GET /api/barcodes/{barcode}/match", handleMatchBarcode(deps.Logger, deps.BarcodeFinder))
+	mux.Handle("GET /api/barcodes/{barcode}/match/pending", handleListPendingSites(deps.BarcodeFinder))
+	mux.Handle("GET /api/prices/{store}", handleListOffers(deps.Logger, deps.BarcodeFinder))
 	handleDB("GET /api/variables", handleListVariables(deps.Logger))
 	handleDB("POST /api/variables", handleCreateVariable(deps.Logger))
 	handleDB("PUT /api/variables/{id}", handleUpdateVariable(deps.Logger))
@@ -68,6 +72,12 @@ func NewHandler(deps Dependencies) http.Handler {
 	handleDB("POST /api/sales/{id}/cancel", handleCancelSale(deps.Logger))
 	handleDB("GET /api/payments/settings", handleGetPaymentSettings(deps.Logger))
 	handleDB("PUT /api/payments/settings", handleSavePaymentSettings(deps.Logger))
+	mux.Handle("GET /api/payments/account", handleGetPaymentAccount(deps.Transfers))
+	mux.Handle("DELETE /api/payments/account", handleDisconnectPayments(deps.Logger, deps.Transfers))
+	// These ones wait for Mercado Pago.
+	mux.Handle("PUT /api/payments/account", handleConnectPayments(deps.Logger, deps.Transfers))
+	mux.Handle("GET /api/payments/transfers", handleListTransfers(deps.Logger, deps.Transfers))
+	mux.Handle("GET /api/payments/transfers/search", handleFindTransfer(deps.Logger, deps.Transfers))
 	handleDB("GET /api/sales/{id}/invoices", handleListSaleInvoices(deps.Logger, deps.Invoices))
 	handleDB("POST /api/sales/{id}/invoices", handleRequestInvoice(deps.Logger, deps.Invoices))
 	handleDB("GET /api/invoices", handleListInvoices(deps.Logger, deps.Invoices))

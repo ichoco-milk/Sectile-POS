@@ -90,6 +90,9 @@
             {@render row(t.change, formatMoney(change))}
           {/if}
         </dl>
+        {#if sale.payments.some(({ transferId }) => transferId)}
+          <p class="pt-1 text-ink-muted">{t.transferArrived}</p>
+        {/if}
       </section>
       <SaleInvoices saleId={sale.id} isCancelled={sale.cancelledAt !== null} bind:isInvoiced />
       {#if !sale.cancelledAt}

@@ -74,4 +74,6 @@ type Payment struct {
 	// ReceivedCents is what the customer handed over, whose rest is the change. It is null if nobody
 	// wrote it.
 	ReceivedCents *int64 `json:"receivedCents" tstype:"number | null,required"`
+	// TransferID is that of the transfer that the app saw arrive. It is null if it saw none.
+	TransferID *string `json:"transferId" tstype:"string | null,required"`
 }

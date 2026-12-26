@@ -111,6 +111,9 @@ Facts that are easy to miss and costly to learn late. How the code is written is
   can move money and invoice for the shop. Keep them out of `pos.db`, the log and the
   frontend. `internal/secrets` encrypts them, with DPAPI on Windows. That does not stop a program that already runs as
   the same user.
+- **Mercado Pago does not promise to show the transfers to an alias** in its search of payments. Other people saw it in
+  real accounts, and it was never tried here with a real one. If it changes, the cashier checks them as before.
+- **Two PCs can see the same transfer.** So with more than one, the cashier always says whose it is.
 - **The API has no users or passwords.** That is safe because only the window reaches it. The other
   PCs do not use it: they have their own connection, where each one proves who it is.
 - **The supermarkets do not promise their catalog.** It is public, but not offered as a

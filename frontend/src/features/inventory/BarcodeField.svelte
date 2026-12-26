@@ -6,6 +6,8 @@
   import { hrefTo, paths } from '$shared/routing/paths'
   import Button from '$shared/ui/Button.svelte'
   import Field, { boxClass } from '$shared/ui/Field.svelte'
+  import SearchingSites from './SearchingSites.svelte'
+  import TextWithSites from './TextWithSites.svelte'
   import { BarcodeSearch, type Match } from './barcodeSearch.svelte'
 
   type Props = {
@@ -34,8 +36,6 @@
   const hrefToOwner = $derived(owner && hrefTo(paths.product, { product: owner.id }))
   const status = $derived.by(() => {
     switch (search.state.step) {
-      case 'searching':
-        return t.barcodeSearching
       case 'matched':
         return t.barcodeMatched(search.state.match.nameSource, search.state.match.photoSource)
       case 'failed':
@@ -78,7 +78,21 @@
   })
 </script>
 
-<Field digit="8" label={t.barcode} error={owner && t.barcodeTaken(owner.name)} {status} hint={t.barcodeHint}>
+{#snippet shownStatus()}
+  {#if search.state.step === 'searching'}
+    <SearchingSites sites={search.state.sites} label={t.barcodeSearching} />
+  {:else if status}
+    <TextWithSites text={status} />
+  {/if}
+{/snippet}
+
+<Field
+  digit="8"
+  label={t.barcode}
+  error={owner && t.barcodeTaken(owner.name)}
+  status={search.state.step === 'searching' || status ? shownStatus : undefined}
+  hint={t.barcodeHint}
+>
   {#snippet control(props)}
     <span class="flex gap-2">
       <span class={[boxClass, 'min-w-0 flex-1']}>

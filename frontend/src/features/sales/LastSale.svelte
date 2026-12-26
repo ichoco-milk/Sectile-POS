@@ -27,6 +27,9 @@
   {#if change === undefined}
     <p class="text-4xl font-bold tabular-nums">{formatMoney(paidOf(sale))}</p>
     <p class="text-ink-muted">{sale.payments.map(({ method }) => i18n.t.payments.methods[method]).join(', ')}</p>
+    {#if sale.payments.some(({ transferId }) => transferId)}
+      <p class="font-semibold text-accent">{t.transferArrived}</p>
+    {/if}
   {:else}
     <p class="text-ink-muted">{t.change}</p>
     <p class="text-6xl font-bold text-accent tabular-nums">{formatMoney(change)}</p>

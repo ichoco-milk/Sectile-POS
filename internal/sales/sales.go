@@ -22,6 +22,8 @@ var (
 	ErrNotFound = errors.New("the sale does not exist")
 	// ErrIDTaken means that another sale was saved with that ID.
 	ErrIDTaken = errors.New("another sale has that ID")
+	// ErrTransferUsed means that the transfer already paid another sale.
+	ErrTransferUsed = errors.New("the transfer paid another sale")
 )
 
 type Sale struct {
@@ -57,6 +59,9 @@ type Payment struct {
 	// ReceivedCents is what the customer handed over, whose rest is the change. It is nil if nobody
 	// wrote it.
 	ReceivedCents *int64
+	// TransferID is that of the transfer that the app saw arrive, from payments.Transfers. It is nil if
+	// it saw none.
+	TransferID *string
 }
 
 // Get returns ErrNotFound if there is no such sale.
@@ -90,7 +95,7 @@ func find(ctx context.Context, queries *store.Queries, id string) (Sale, error) 
 		sale.Items = append(sale.Items, Item{item.ProductID, item.Name, item.Quantity, item.PriceCents})
 	}
 	for _, payment := range paid {
-		sale.Payments = append(sale.Payments, Payment{payments.Method(payment.Method), payment.AmountCents, payment.ReceivedCents})
+		sale.Payments = append(sale.Payments, Payment{payments.Method(payment.Method), payment.AmountCents, payment.ReceivedCents, payment.TransferID})
 	}
 	return sale, nil
 }

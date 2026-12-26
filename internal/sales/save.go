@@ -26,6 +26,8 @@ const (
 	maxPayments = 10
 
 	maxNameChars = 200
+
+	maxTransferIDBytes = 64
 )
 
 // Save keeps a sale, and takes what it sold out of the stock. The screen makes the ID. If the
@@ -94,6 +96,9 @@ func checkPayments(list []Payment, total int64) error {
 			return fmt.Errorf("%w: payment %d must be of up to %d cents, got %d", ErrInvalid, i, left, payment.AmountCents)
 		}
 		left -= payment.AmountCents
+		if id := payment.TransferID; id != nil && (payment.Method != payments.MethodTransfer || *id == "" || len(*id) > maxTransferIDBytes) {
+			return fmt.Errorf("%w: payment %d cannot have the transfer %q", ErrInvalid, i, *id)
+		}
 		switch payment.Method {
 		case payments.MethodCash:
 			hasCash = true
@@ -147,6 +152,15 @@ func create(ctx context.Context, queries *store.Queries, id string, details Deta
 		sale.Items[i] = newMadeItem(item, snapshot)
 	}
 	for i, payment := range details.Payments {
+		if payment.TransferID != nil {
+			isUsed, err := queries.IsTransferUsed(ctx, *payment.TransferID)
+			if err != nil {
+				return fmt.Errorf("look for the transfer in the other sales: %w", err)
+			}
+			if isUsed {
+				return ErrTransferUsed
+			}
+		}
 		sale.Payments[i] = madePayment(payment)
 	}
 

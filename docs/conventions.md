@@ -233,7 +233,16 @@ so that the PCs of the shop do not find it.
 - The backend does not reject a sale that was rounded in another way, because the setting may have
   changed after the customer was told how much to pay. It only checks that it is less than the
   largest step.
-- **The app does not see a transfer.** Who charges checks that it arrived.
+- **The app sees a transfer only if the account is of Mercado Pago,** and connected in this PC. No bank tells
+  the shops what arrives in a common way. In any other case, or without internet, who charges checks it. They can
+  always charge without waiting.
+- **Mercado Pago does not say whose a transfer is.** Only the exact amount and the time tell it. The app charges by
+  itself if there is one that arrived after the cashier started to wait, and nobody else can be waiting for it:
+  the shop has one PC, and no sale of the same amount was charged in the last half hour without seeing its transfer.
+  Otherwise it shows them, and the cashier says. Any change here has to pass `internal/payments/transfers_test.go`.
+- **A transfer pays one sale.** Its ID is saved with the payment. It can pay another one only if the first was cancelled.
+- **The times are those of Mercado Pago,** because the clock of the PC may be wrong.
+- **There is no library for Mercado Pago,** on purpose, as with ARCA. The client only reads.
 - The methods are in `internal/payments/payments.go`. The sales keep them, so their values never
   change.
 
@@ -261,10 +270,15 @@ so that the PCs of the shop do not find it.
   add one, write its find function and choose its place.
 - **A site can fail or disappear.** It is skipped, and the log says why. The supermarkets
   have a public catalog, but do not offer it as a service, and may close it at any time.
+- **Each site has its icon** in `features/inventory/sites.ts`, by its name in the backend. It is inside the app, so showing it
+  asks nothing. While a search goes on, `ListPending` says which sites it waits for, and the form shows them.
+- **The prices are asked store by store** (`internal/barcodes/prices.go`), so that the screen shows which ones are missing.
+  What is suggested is the median, which an offer or a mistake of one store does not move. It is never put without
+  the user. The price of the list of VTEX is not used, because that of some stores is wrong.
 - **Mind the limits.** Per minute, Open Food Facts allows 15 searches and BarrasAR 60,
   which is why they are only asked for what the supermarkets do not know. The supermarkets
   do not publish theirs.
-- **Only the barcode leaves this PC,** never anything about the shop. Open Food Facts would
+- **Only the barcode, or the name that is searched, leaves this PC,** never anything about the shop. Open Food Facts would
   like a contact address in the `User-Agent`: add one when the app has it.
 - **What the user wrote is never replaced.** The form says which site each thing came
   from, as their licenses ask.

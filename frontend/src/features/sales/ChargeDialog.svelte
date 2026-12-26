@@ -1,7 +1,7 @@
 <script lang="ts">
   import { tick } from 'svelte'
   import { PaymentMethodCash, PaymentMethodTransfer, type Payment, type PaymentMethod } from '$contract'
-  import { roundCash } from '$features/payments'
+  import { roundCash, TransferPanel } from '$features/payments'
   import { formatMoney, MAX_CENTS, parseCents } from '$shared/money'
   import { i18n } from '$shared/i18n/i18n.svelte'
   import { moveInForm } from '$shared/keyboard/arrows'
@@ -15,12 +15,14 @@
     totalCents: number
     /** What cash is rounded to. */
     cashStepCents: number
+    /** What the customers transfer to, or empty. */
+    transferAlias: string
     /** Saves the sale. If it fails, the dialog stays open and says why. */
     onpay: (payment: Payment) => Promise<void>
     onclose: () => void
   }
 
-  let { totalCents, cashStepCents, onpay, onclose }: Props = $props()
+  let { totalCents, cashStepCents, transferAlias, onpay, onclose }: Props = $props()
 
   const t = $derived(i18n.t.sales)
   const formId = $props.id()
@@ -30,6 +32,7 @@
   let method = $state<PaymentMethod>(PaymentMethodCash)
   let receivedText = $state('')
   let submitted = $state(false)
+  let isOpen = $state(false)
   let error = $state.raw<unknown>()
   let paying: Promise<void> | undefined
 
@@ -49,6 +52,7 @@
     receivedText = ''
     submitted = false
     error = undefined
+    isOpen = true
     dialog.open()
     await tick()
     receivedField?.focus()
@@ -68,14 +72,22 @@
     return true
   }
 
-  async function pay(event: SubmitEvent) {
+  function accept(event: SubmitEvent) {
     event.preventDefault()
     submitted = true
-    if (paying || receivedError || received === undefined) return
+    if (receivedError || received === undefined) return
+    void pay({ method, amountCents, receivedCents: received, transferId: null })
+  }
+
+  async function pay(payment: Payment) {
+    if (paying) return
     error = undefined
-    paying = onpay({ method, amountCents, receivedCents: received })
+    paying = onpay(payment)
     try {
       await paying
+      // The event of closing it comes later, and nobody waits for a transfer any more.
+      isOpen = false
+      await tick()
       dialog.close()
     } catch (cause) {
       error = cause
@@ -92,8 +104,15 @@
   </div>
 {/snippet}
 
-<Dialog bind:this={dialog} title={t.charge} {onclose}>
-  <form id={formId} onsubmit={pay} class="mt-2 flex flex-col gap-4" {@attach moveInForm(i18n.t.keyboard.move)}>
+<Dialog
+  bind:this={dialog}
+  title={t.charge}
+  onclose={() => {
+    isOpen = false
+    onclose()
+  }}
+>
+  <form id={formId} onsubmit={accept} class="mt-2 flex flex-col gap-4" {@attach moveInForm(i18n.t.keyboard.move)}>
     <dl class="tabular-nums">
       {#if amountCents !== totalCents}
         {@render row(t.total, formatMoney(totalCents))}
@@ -133,8 +152,12 @@
           </p>
         {/if}
       </div>
-    {:else}
-      <p class="text-ink-muted">{t.checkTransfer}</p>
+    {:else if isOpen}
+      <TransferPanel
+        {amountCents}
+        alias={transferAlias}
+        onpaid={({ id }) => pay({ method, amountCents, receivedCents: null, transferId: id })}
+      />
     {/if}
     {#if error}<ErrorMessage {error} />{/if}
   </form>

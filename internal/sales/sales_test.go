@@ -109,7 +109,7 @@ func TestASaleKeepsWhatItWas(t *testing.T) {
 	yerba, bread := createProduct(t, db, "Yerba", "30% + IVA"), createProduct(t, db, "Pan", "500")
 	details := Details{
 		Items:    []Item{{yerba, "Yerba", 2, 15_730}, {bread, "Pan", 12, 50_000}},
-		Payments: []Payment{{payments.MethodCash, 631_000, new(int64(700_000))}},
+		Payments: []Payment{{payments.MethodCash, 631_000, new(int64(700_000)), nil}},
 	}
 	before := time.Now().Truncate(time.Millisecond)
 	sale := save(t, db, details)
@@ -143,18 +143,18 @@ func TestTheSameSaleIsSavedOnce(t *testing.T) {
 	yerba := createProduct(t, db, "Yerba", "500")
 	details := Details{
 		Items:    []Item{{yerba, "Yerba", 3, 50_000}},
-		Payments: []Payment{{payments.MethodCash, 150_000, new(int64(200_000))}},
+		Payments: []Payment{{payments.MethodCash, 150_000, new(int64(200_000)), nil}},
 	}
 	id := uuid.NewString()
 	first, err := Save(t.Context(), db, id, details)
 	if err != nil {
 		t.Fatal(err)
 	}
-	details.Payments = []Payment{{payments.MethodCash, 150_000, new(int64(200_000))}}
+	details.Payments = []Payment{{payments.MethodCash, 150_000, new(int64(200_000)), nil}}
 	if again, err := Save(t.Context(), db, id, details); err != nil || !reflect.DeepEqual(again, first) {
 		t.Errorf("got %+v, %v; want %+v", again, err, first)
 	}
-	details.Payments = []Payment{{payments.MethodTransfer, 150_000, nil}}
+	details.Payments = []Payment{{payments.MethodTransfer, 150_000, nil, nil}}
 	if _, err := Save(t.Context(), db, id, details); !errors.Is(err, ErrIDTaken) {
 		t.Errorf("got %v, want ErrIDTaken", err)
 	}
@@ -254,8 +254,8 @@ func TestEventsKeepTheirFormat(t *testing.T) {
 	sale := save(t, db, Details{
 		Items: []Item{{yerba, "Yerba", 2, 15_730}, {unknown, "Ñoquis", 1, 100}},
 		Payments: []Payment{
-			{payments.MethodTransfer, 20_000, nil},
-			{payments.MethodCash, 11_000, new(int64(20_000))},
+			{payments.MethodTransfer, 20_000, nil, nil},
+			{payments.MethodCash, 11_000, new(int64(20_000)), nil},
 		},
 	})
 	if err := Cancel(t.Context(), db, sale.ID); err != nil {
@@ -398,13 +398,15 @@ func TestSaveRejectsWhatIsNotASale(t *testing.T) {
 		"price out of range":   func(d *Details) { d.Items[0].PriceCents = 100_000_000_000 },
 		"total out of range":   func(d *Details) { d.Items[0] = Item{yerba, "Yerba", maxQuantity, 1_000_001} },
 		"not paid":             pay(),
-		"unknown method":       pay(Payment{"seashells", 50_000, nil}),
-		"paid twice":           pay(Payment{payments.MethodCash, 50_000, nil}, Payment{payments.MethodCash, 50_000, nil}),
-		"negative payment":     pay(Payment{payments.MethodCash, -1, nil}),
-		"rounded too much":     pay(Payment{payments.MethodCash, 40_000, nil}),
-		"rounded without cash": pay(Payment{payments.MethodTransfer, 49_999, nil}),
-		"received too little":  pay(Payment{payments.MethodCash, 50_000, new(int64(49_999))}),
-		"change of a transfer": pay(Payment{payments.MethodTransfer, 50_000, new(int64(50_000))}),
+		"unknown method":       pay(Payment{"seashells", 50_000, nil, nil}),
+		"paid twice":           pay(Payment{payments.MethodCash, 50_000, nil, nil}, Payment{payments.MethodCash, 50_000, nil, nil}),
+		"negative payment":     pay(Payment{payments.MethodCash, -1, nil, nil}),
+		"rounded too much":     pay(Payment{payments.MethodCash, 40_000, nil, nil}),
+		"rounded without cash": pay(Payment{payments.MethodTransfer, 49_999, nil, nil}),
+		"received too little":  pay(Payment{payments.MethodCash, 50_000, new(int64(49_999)), nil}),
+		"transfer in cash":     pay(Payment{payments.MethodCash, 50_000, nil, new("1")}),
+		"empty transfer":       pay(Payment{payments.MethodTransfer, 50_000, nil, new("")}),
+		"change of a transfer": pay(Payment{payments.MethodTransfer, 50_000, new(int64(50_000)), nil}),
 	} {
 		t.Run(name, func(t *testing.T) {
 			details := good()
@@ -421,9 +423,25 @@ func TestSaveRejectsWhatIsNotASale(t *testing.T) {
 
 	// It is rounded by up to the largest step, and what costs nothing can be given.
 	for _, details := range []Details{
-		{Items: good().Items, Payments: []Payment{{payments.MethodCash, 50_000 - payments.MaxRoundingCents, nil}}},
+		{Items: good().Items, Payments: []Payment{{payments.MethodCash, 50_000 - payments.MaxRoundingCents, nil, nil}}},
 		inCash(Item{yerba, "Yerba", 1, 0}),
 	} {
 		save(t, db, details)
+	}
+}
+
+func TestASaleKeepsTheTransferThatPaidIt(t *testing.T) {
+	db := openDatabase(t)
+	sale := save(t, db, Details{
+		Items:    []Item{{createProduct(t, db, "Yerba", "500"), "Yerba", 1, 50_000}},
+		Payments: []Payment{{payments.MethodTransfer, 50_000, nil, new("987")}},
+	})
+	if got := sale.Payments[0].TransferID; got == nil || *got != "987" {
+		t.Errorf("got %v", got)
+	}
+	// The text can never change, because other PCs will read it.
+	const want = `"payments":[{"method":"transfer","amountCents":50000,"receivedCents":null,"transferId":"987"}]`
+	if got := recorded(t, db); len(got) != 1 || !strings.Contains(got[0], want) {
+		t.Errorf("got %s, want %s", got, want)
 	}
 }

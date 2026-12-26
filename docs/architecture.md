@@ -24,7 +24,7 @@ it manages is `products`.
 |--------|-----------------|---------|----------|
 | Sales | What the shop sells, with its history | `internal/sales` | `features/sales` |
 | Invoices | The invoices of the sales, that ARCA (the tax agency) authorizes | `internal/invoices`, `internal/arca` | `features/invoices` |
-| Payments | How the shop charges | `internal/payments` | `features/payments` |
+| Payments | How the shop charges, and seeing the transfers arrive | `internal/payments`, `internal/mercadopago` | `features/payments` |
 | Inventory | The products, with their images and prices | `internal/products` | `features/inventory` |
 | Barcodes | What a barcode identifies, according to the internet | `internal/barcodes` | `features/inventory` |
 | Devices | The PCs that share the data, and copying it between them | `internal/devices`, `internal/replication`, `internal/network` | `features/devices` |
@@ -83,7 +83,8 @@ other their events, and each one makes its own tables from all of them.
   The versions that they had replaced are in `replaced_versions`, so that what comes back late is not taken for
   something new.
 - **What never leaves this PC has no events:** the examples and their sales, the preferences, the
-  folder of the copies, how it gets to the other PCs (`memberships` and `peers`), and its key for ARCA (`arca.key`).
+  folder of the copies, how it gets to the other PCs (`memberships` and `peers`), its key for ARCA (`arca.key`)
+  and its token of Mercado Pago (`mercadopago.key`).
 
 ## Network
 
@@ -134,6 +135,8 @@ Any of them can take another one out, or leave. Both go on with the data that th
 | `internal/network` | Finds the other PCs, links them and copies the events | `replication`, `merge`, `devices`, `products`, `variables`, `events`, `database`, `store` |
 | `internal/invoices` | What an invoice says, and sending it to ARCA from the background | `arca`, `secrets`, `sales`, `variables`, `events`, `database`, `store` |
 | `internal/arca` | Logs in to the web services of ARCA and asks them for invoices. No database. `arcatest` is an ARCA for the tests | nothing |
+| `internal/payments` | How the shop charges, and which transfer is of which sale | `mercadopago`, `secrets`, `events`, `database`, `store` |
+| `internal/mercadopago` | Reads which transfers arrived to an account. No database. `mercadopagotest` is a Mercado Pago for the tests | nothing |
 | `internal/qr` | Draws a QR. Pure | nothing |
 | `internal/secrets` | Encrypts what only this user of Windows may read | nothing |
 | `internal/formula` | Parser and calculator of formulas. Pure: no database, no HTTP | nothing |

@@ -9,22 +9,79 @@ import (
 	"context"
 )
 
+const countPCsWith = `-- name: CountPCsWith :one
+SELECT count(DISTINCT members.device_id)
+FROM memberships JOIN members ON members.network_id = memberships.network_id
+WHERE memberships.device_id = ? AND memberships.is_out = 0
+`
+
+// How many PCs are in the network of this one, with itself. It is 0 if it is in none.
+func (q *Queries) CountPCsWith(ctx context.Context, deviceID string) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countPCsWith, deviceID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const getPaymentSettings = `-- name: GetPaymentSettings :one
-SELECT id, cash_step_cents FROM payment_settings
+SELECT id, cash_step_cents, transfer_alias FROM payment_settings
 `
 
 func (q *Queries) GetPaymentSettings(ctx context.Context) (PaymentSetting, error) {
 	row := q.db.QueryRowContext(ctx, getPaymentSettings)
 	var i PaymentSetting
-	err := row.Scan(&i.ID, &i.CashStepCents)
+	err := row.Scan(&i.ID, &i.CashStepCents, &i.TransferAlias)
 	return i, err
 }
 
-const savePaymentSettings = `-- name: SavePaymentSettings :exec
-UPDATE payment_settings SET cash_step_cents = ?
+const hasUnseenTransfer = `-- name: HasUnseenTransfer :one
+SELECT CAST(EXISTS (
+    SELECT 1 FROM sales JOIN payments ON payments.sale_id = sales.id
+    WHERE sales.day >= ?1 AND sales.sold_at >= ?2 AND sales.cancelled_at IS NULL
+      AND payments.method = 'transfer' AND payments.transfer_id IS NULL AND payments.amount_cents = ?3
+) AS BOOLEAN)
 `
 
-func (q *Queries) SavePaymentSettings(ctx context.Context, cashStepCents int64) error {
-	_, err := q.db.ExecContext(ctx, savePaymentSettings, cashStepCents)
+type HasUnseenTransferParams struct {
+	Day         string
+	Since       int64
+	AmountCents int64
+}
+
+// Whether a sale was charged lately with a transfer of this amount that the app did not see. The day only
+// makes it use the index.
+func (q *Queries) HasUnseenTransfer(ctx context.Context, arg HasUnseenTransferParams) (bool, error) {
+	row := q.db.QueryRowContext(ctx, hasUnseenTransfer, arg.Day, arg.Since, arg.AmountCents)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
+const isTransferUsed = `-- name: IsTransferUsed :one
+SELECT CAST(EXISTS (
+    SELECT 1 FROM payments JOIN sales ON sales.id = payments.sale_id
+    WHERE payments.transfer_id = CAST(?1 AS TEXT) AND sales.cancelled_at IS NULL
+) AS BOOLEAN)
+`
+
+// Whether it paid a sale. One that was cancelled does not count, because it may be charged again.
+func (q *Queries) IsTransferUsed(ctx context.Context, transferID string) (bool, error) {
+	row := q.db.QueryRowContext(ctx, isTransferUsed, transferID)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
+const savePaymentSettings = `-- name: SavePaymentSettings :exec
+UPDATE payment_settings SET cash_step_cents = ?, transfer_alias = ?
+`
+
+type SavePaymentSettingsParams struct {
+	CashStepCents int64
+	TransferAlias string
+}
+
+func (q *Queries) SavePaymentSettings(ctx context.Context, arg SavePaymentSettingsParams) error {
+	_, err := q.db.ExecContext(ctx, savePaymentSettings, arg.CashStepCents, arg.TransferAlias)
 	return err
 }

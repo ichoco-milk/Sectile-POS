@@ -19,7 +19,7 @@ const (
 	jpeg          = "\xFF\xD8\xFF fake photo"
 )
 
-var stores = []string{
+var storeHosts = []string{
 	"www.carrefour.com.ar", "diaonline.supermercadosdia.com.ar", "www.masonline.com.ar", "www.jumbo.com.ar",
 }
 
@@ -42,7 +42,7 @@ func (w web) RoundTrip(request *http.Request) (*http.Response, error) {
 // newWeb returns a web where every site answers that it does not know the barcode.
 func newWeb() web {
 	unknown := web{openFoodFacts: http.NotFound, barrasAR: http.NotFound}
-	for _, store := range stores {
+	for _, store := range storeHosts {
 		unknown[store] = answering("[]")
 	}
 	return unknown
@@ -170,7 +170,7 @@ func TestFindPrefersTheFirstSitesToTheFastest(t *testing.T) {
 func TestFindGivesUpInTime(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		web := web{openFoodFacts: hanging, barrasAR: hanging, "photos.test": hanging}
-		for _, store := range stores {
+		for _, store := range storeHosts {
 			web[store] = hanging
 		}
 		start := time.Now()
@@ -181,7 +181,7 @@ func TestFindGivesUpInTime(t *testing.T) {
 			t.Errorf("took %s, want the %s of two rounds", elapsed, want)
 		}
 
-		for _, store := range stores {
+		for _, store := range storeHosts {
 			web[store] = answering(storeAnswer)
 		}
 		start = time.Now()

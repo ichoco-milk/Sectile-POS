@@ -27,7 +27,8 @@ type change struct {
 }
 
 type changes struct {
-	CashStepCents *events.Change[int64] `json:"cashStepCents,omitempty"`
+	CashStepCents *events.Change[int64]  `json:"cashStepCents,omitempty"`
+	TransferAlias *events.Change[string] `json:"transferAlias,omitempty"`
 }
 
 // record adds the event of a change, and does what it says.
@@ -48,10 +49,20 @@ func apply(ctx context.Context, queries *store.Queries, _ events.Event, _ change
 	if err := fields.Decode(&current); err != nil {
 		return err
 	}
+	// What nobody changed yet has no version.
+	row, err := queries.GetPaymentSettings(ctx)
+	if err != nil {
+		return fmt.Errorf("read the settings of payments: %w", err)
+	}
 	if current.CashStepCents != nil {
-		if err := queries.SavePaymentSettings(ctx, current.CashStepCents.Value); err != nil {
-			return fmt.Errorf("save how cash is rounded: %w", err)
-		}
+		row.CashStepCents = current.CashStepCents.Value
+	}
+	if current.TransferAlias != nil {
+		row.TransferAlias = current.TransferAlias.Value
+	}
+	err = queries.SavePaymentSettings(ctx, store.SavePaymentSettingsParams{CashStepCents: row.CashStepCents, TransferAlias: row.TransferAlias})
+	if err != nil {
+		return fmt.Errorf("save the settings of payments: %w", err)
 	}
 	return nil
 }

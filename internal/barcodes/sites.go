@@ -7,7 +7,8 @@ import (
 	"strings"
 )
 
-// site is a website that can be asked for a barcode.
+// site is a website that can be asked for a barcode. The frontend has the icon of each name, in
+// features/inventory/sites.ts.
 type site struct {
 	name string
 	// find returns an empty finding if the site does not know the barcode.
@@ -40,26 +41,42 @@ var rounds = [][]site{
 
 var vtexImageID = regexp.MustCompile(`/arquivos/ids/(\d+)/`)
 
-// vtexStore searches the public catalog of a shop made with VTEX:
+type vtexProduct struct {
+	ProductName string
+	Link        string
+	Items       []vtexItem
+}
+
+type vtexItem struct {
+	EAN     string
+	Images  []struct{ ImageURL string }
+	Sellers []struct {
+		// The name is misspelled in VTEX.
+		CommertialOffer struct {
+			Price       float64
+			IsAvailable bool
+		}
+	}
+}
+
+// searchVTEX searches the public catalog of a shop made with VTEX:
 // https://developers.vtex.com/docs/api-reference/search-api
+func searchVTEX(ctx context.Context, client *http.Client, host, filter string) (products []vtexProduct, err error) {
+	err = fetchJSON(ctx, client, "https://"+host+"/api/catalog_system/pub/products/search?"+filter, &products)
+	return products, err
+}
+
 func vtexStore(host string) func(context.Context, *http.Client, string) (finding, error) {
 	return func(ctx context.Context, client *http.Client, barcode string) (finding, error) {
 		// The stores keep it as a number.
-		number := strings.TrimLeft(barcode, "0")
-		var products []struct {
-			ProductName string
-			Items       []struct {
-				EAN    string
-				Images []struct{ ImageURL string }
-			}
-		}
-		url := "https://" + host + "/api/catalog_system/pub/products/search?fq=alternateIds_Ean:" + number
-		if err := fetchJSON(ctx, client, url, &products); err != nil {
+		number := withoutZeros(barcode)
+		products, err := searchVTEX(ctx, client, host, "fq=alternateIds_Ean:"+number)
+		if err != nil {
 			return finding{}, err
 		}
 		for _, product := range products {
 			for _, item := range product.Items {
-				if strings.TrimLeft(item.EAN, "0") != number {
+				if withoutZeros(item.EAN) != number {
 					continue
 				}
 				found := finding{name: cleanName(product.ProductName)}
@@ -107,10 +124,21 @@ func findInOpenFoodFacts(ctx context.Context, client *http.Client, barcode strin
 	return finding{name: cleanName(name), imageURL: product.ImageURL}, nil
 }
 
-// findInBarrasAR: https://github.com/Juanbe7/barras-ar
+type barrasProduct struct {
+	Description string
+	// ReferencePrice is in pesos.
+	ReferencePrice struct{ Median float64 } `json:"reference_price"`
+	Chains         int64
+}
+
+// fetchFromBarrasAR: https://github.com/Juanbe7/barras-ar
+func fetchFromBarrasAR(ctx context.Context, client *http.Client, barcode string) (product barrasProduct, err error) {
+	err = fetchJSON(ctx, client, "https://barras-ar.vercel.app/products/"+barcode, &product)
+	return product, err
+}
+
 func findInBarrasAR(ctx context.Context, client *http.Client, barcode string) (finding, error) {
-	var product struct{ Description string }
-	err := fetchJSON(ctx, client, "https://barras-ar.vercel.app/products/"+barcode, &product)
+	product, err := fetchFromBarrasAR(ctx, client, barcode)
 	return finding{name: cleanName(product.Description)}, err
 }
 

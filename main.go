@@ -22,7 +22,9 @@ import (
 	"pos/internal/database"
 	"pos/internal/devices"
 	"pos/internal/invoices"
+	"pos/internal/mercadopago"
 	"pos/internal/network"
+	"pos/internal/payments"
 	"pos/internal/rebuild"
 )
 
@@ -92,6 +94,12 @@ func run(dir string, logs *applog.Log) error {
 	}
 	office := invoices.NewOffice(connection, keyring, arca.NewClient, backendLogger)
 
+	transfers, err := payments.OpenTransfers(connection, dir, mercadopago.NewClient(mercadopago.Address))
+	if err != nil {
+		// Selling does not need it.
+		slog.Error("token of Mercado Pago not read", "error", err)
+	}
+
 	apiHandler := api.NewHandler(api.Dependencies{
 		Logger:         backendLogger,
 		FrontendLogger: logger.With(applog.SourceKey, applog.SourceFrontend),
@@ -101,6 +109,7 @@ func run(dir string, logs *applog.Log) error {
 		Backups:        backups,
 		Invoices:       office,
 		Network:        node,
+		Transfers:      transfers,
 	})
 
 	app := application.New(application.Options{

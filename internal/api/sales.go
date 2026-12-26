@@ -90,6 +90,7 @@ func newSaleResponse(sale sales.Sale) contract.Sale {
 	for i, payment := range sale.Payments {
 		response.Payments[i] = contract.Payment{
 			Method: contract.PaymentMethod(payment.Method), AmountCents: payment.AmountCents, ReceivedCents: payment.ReceivedCents,
+			TransferID: payment.TransferID,
 		}
 	}
 	return response
@@ -112,6 +113,7 @@ func handleSaveSale(logger *slog.Logger) databaseHandler {
 		for i, payment := range input.Payments {
 			details.Payments[i] = sales.Payment{
 				Method: payments.Method(payment.Method), AmountCents: payment.AmountCents, ReceivedCents: payment.ReceivedCents,
+				TransferID: payment.TransferID,
 			}
 		}
 		sale, err := sales.Save(r.Context(), db, r.PathValue("id"), details)
@@ -139,6 +141,8 @@ func writeSaleError(w http.ResponseWriter, logger *slog.Logger, err error) {
 		writeInvalidRequest(w, err)
 	case errors.Is(err, sales.ErrIDTaken):
 		writeError(w, http.StatusConflict, contract.ErrorCodeSaleExists, "Another sale has that ID.")
+	case errors.Is(err, sales.ErrTransferUsed):
+		writeError(w, http.StatusConflict, contract.ErrorCodeTransferUsed, "The transfer paid another sale.")
 	case errors.Is(err, sales.ErrNotFound):
 		writeError(w, http.StatusNotFound, contract.ErrorCodeNotFound, "The sale does not exist.")
 	default:

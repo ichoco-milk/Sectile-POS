@@ -66,6 +66,8 @@ type madePayment struct {
 	AmountCents int64           `json:"amountCents"`
 	// ReceivedCents is null if nobody wrote it.
 	ReceivedCents *int64 `json:"receivedCents"`
+	// TransferID is that of Mercado Pago. It is not there if the app did not see the transfer.
+	TransferID *string `json:"transferId,omitempty"`
 }
 
 // cancelled is the event that undoes a sale.
@@ -157,6 +159,7 @@ func add(ctx context.Context, queries *store.Queries, soldAt int64, sale made, i
 	for i, payment := range sale.Payments {
 		err := queries.CreatePayment(ctx, store.CreatePaymentParams{
 			SaleID: sale.ID, Position: int64(i), Method: string(payment.Method), AmountCents: payment.AmountCents, ReceivedCents: payment.ReceivedCents,
+			TransferID: payment.TransferID,
 		})
 		if err != nil {
 			return fmt.Errorf("save payment %d: %w", i, err)

@@ -40,7 +40,7 @@ export const sales = {
   change: 'Vuelto',
   missing: 'Falta',
   notEnough: 'No alcanza',
-  checkTransfer: 'Antes de cobrar, fijate que la transferencia haya llegado.',
+  transferArrived: 'La transferencia llegó a Mercado Pago',
   charged: (ticket: string) => `Venta ${ticket} cobrada`,
   seeSale: 'Ver la venta',
 

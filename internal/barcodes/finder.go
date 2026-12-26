@@ -8,7 +8,9 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"slices"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -38,10 +40,14 @@ type Match struct {
 type Finder struct {
 	client *http.Client
 	logger *slog.Logger
+
+	mu sync.Mutex
+	// pending has the sites that a search has not heard from, by barcode.
+	pending map[string][]string
 }
 
 func NewFinder(client *http.Client, logger *slog.Logger) *Finder {
-	return &Finder{client: client, logger: logger}
+	return &Finder{client: client, logger: logger, pending: map[string][]string{}}
 }
 
 // Find returns the name and the photo of the product with a barcode, or as much of them
@@ -55,6 +61,7 @@ func (f *Finder) Find(ctx context.Context, barcode string) (Match, error) {
 	// It also stops the requests that are no longer needed.
 	defer cancel()
 
+	defer f.setPending(barcode, nil)
 	match, answered, failures := f.search(ctx, barcode)
 	err := errors.Join(failures...)
 	if !answered {
@@ -64,6 +71,41 @@ func (f *Finder) Find(ctx context.Context, barcode string) (Match, error) {
 		f.logger.Warn("some sites failed to find a product", "barcode", barcode, "error", err)
 	}
 	return match, nil
+}
+
+// ListPending returns the sites that the search of a barcode is waiting for now, in order of preference. It is empty if
+// there is no search.
+func (f *Finder) ListPending(barcode string) []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return slices.Clone(f.pending[Normalize(barcode)])
+}
+
+func (f *Finder) setPending(barcode string, sites []string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if len(sites) == 0 {
+		delete(f.pending, barcode)
+		return
+	}
+	f.pending[barcode] = sites
+}
+
+// addPending puts a site before the others.
+func (f *Finder) addPending(barcode, site string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.pending[barcode] = append([]string{site}, f.pending[barcode]...)
+}
+
+func (f *Finder) removePending(barcode, site string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	// The search may have ended without waiting for this one.
+	if _, isSearching := f.pending[barcode]; !isSearching {
+		return
+	}
+	f.pending[barcode] = slices.DeleteFunc(f.pending[barcode], func(name string) bool { return name == site })
 }
 
 // search asks the sites until it has both the name and the photo. It also returns whether
@@ -82,7 +124,10 @@ func (f *Finder) search(ctx context.Context, barcode string) (match Match, answe
 				match.Name, match.NameSource = answer.name, answer.site
 			}
 			if match.Image == nil && answer.imageURL != "" {
+				// Now it waits for the photo of this one.
+				f.addPending(barcode, answer.site)
 				image, err := fetchImage(ctx, f.client, answer.imageURL)
+				f.removePending(barcode, answer.site)
 				if err != nil {
 					failures = append(failures, fmt.Errorf("photo of %s: %w", answer.site, err))
 					continue
@@ -106,11 +151,17 @@ type answer struct {
 // ask asks several sites at once. Each one answers in its own channel.
 func (f *Finder) ask(ctx context.Context, sites []site, barcode string) []chan answer {
 	answers := make([]chan answer, len(sites))
+	names := make([]string, len(sites))
+	for i, site := range sites {
+		names[i] = site.name
+	}
+	f.setPending(barcode, names)
 	for i, site := range sites {
 		// With room for the answer, so that it can be left unread.
 		answers[i] = make(chan answer, 1)
 		go func() {
 			found, err := site.find(ctx, f.client, barcode)
+			f.removePending(barcode, site.name)
 			answers[i] <- answer{site.name, found, err}
 		}()
 	}

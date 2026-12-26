@@ -3,12 +3,7 @@ package invoices
 import (
 	"crypto/rsa"
 	"crypto/x509"
-	"encoding/json"
-	"errors"
 	"fmt"
-	"io/fs"
-	"log/slog"
-	"os"
 	"path/filepath"
 	"sync"
 	"time"
@@ -64,25 +59,11 @@ type AccessState struct {
 // error it is empty too.
 func OpenKeyring(dir string) (*Keyring, error) {
 	keyring := &Keyring{path: filepath.Join(dir, "arca.key")}
-	protected, err := os.ReadFile(keyring.path)
-	if errors.Is(err, fs.ErrNotExist) {
-		return keyring, nil
-	}
+	content, err := secrets.Load[keyringContent](keyring.path)
 	if err != nil {
-		return keyring, fmt.Errorf("read the key of ARCA: %w", err)
+		return keyring, fmt.Errorf("open the key of ARCA: %w", err)
 	}
-	content, problem := secrets.Unprotect(protected)
-	if problem == nil {
-		problem = json.Unmarshal(content, &keyring.content)
-	}
-	if problem != nil {
-		// The folder came from another PC, for example.
-		slog.Warn("the key of ARCA cannot be read, so this PC needs another certificate", "error", problem)
-		keyring.content = keyringContent{}
-		if err := os.Rename(keyring.path, keyring.path+".old"); err != nil {
-			return keyring, fmt.Errorf("set the key of ARCA aside: %w", err)
-		}
-	}
+	keyring.content = content
 	return keyring, nil
 }
 
@@ -94,20 +75,7 @@ func (k *Keyring) change(edit func(*keyringContent) error) error {
 	if err := edit(&changed); err != nil {
 		return err
 	}
-	encoded, err := json.Marshal(changed)
-	if err != nil {
-		return fmt.Errorf("encode the key of ARCA: %w", err)
-	}
-	protected, err := secrets.Protect(encoded)
-	if err != nil {
-		return fmt.Errorf("encrypt the key of ARCA: %w", err)
-	}
-	// If the power goes off in the middle, the one that there was is still there.
-	beside := k.path + ".new"
-	if err := os.WriteFile(beside, protected, 0o600); err != nil {
-		return fmt.Errorf("save the key of ARCA: %w", err)
-	}
-	if err := os.Rename(beside, k.path); err != nil {
+	if err := secrets.Save(k.path, changed); err != nil {
 		return fmt.Errorf("save the key of ARCA: %w", err)
 	}
 	k.content = changed

@@ -58,9 +58,10 @@ func observe(logger *slog.Logger, next http.Handler) http.Handler {
 }
 
 // isRoutine reports whether logging the request would only bury what matters: a page
-// of products alone makes one request per image. Handlers log their own failures.
+// of products alone makes one request per image, and a customer who pays with a transfer one
+// every few seconds. Handlers log their own failures.
 func isRoutine(r *http.Request, duration time.Duration) bool {
-	return r.URL.Path == "/api/logs" || (r.Method == http.MethodGet && duration < slowRequest)
+	return r.URL.Path == "/api/logs" || r.URL.Path == "/api/payments/transfers/search" || (r.Method == http.MethodGet && duration < slowRequest)
 }
 
 // requestID returns the ID that observe gave to the request being answered by w.

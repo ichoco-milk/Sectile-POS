@@ -38,7 +38,7 @@
     result?: string
     error?: string
     /** What happened with what was written. */
-    status?: string
+    status?: string | Snippet
     /**
      * Help for writing, shown only while the focus is here. It keeps its room, and the
      * others take its place, so that nothing below moves.
@@ -71,7 +71,7 @@
   {#if error}
     <p id={errorId} class="text-sm font-semibold text-danger">{error}</p>
   {:else if status}
-    <p class="text-sm text-ink-muted">{status}</p>
+    <p class="text-sm text-ink-muted">{#if typeof status === 'string'}{status}{:else}{@render status()}{/if}</p>
   {:else if hint}
     <p class="invisible text-sm text-ink-muted group-focus-within/field:visible">{hint}</p>
   {/if}

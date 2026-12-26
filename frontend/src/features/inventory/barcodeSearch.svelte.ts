@@ -1,5 +1,5 @@
 import type { Product } from '$contract'
-import { getProductsByBarcode, matchBarcode } from './api'
+import { getPendingSites, getProductsByBarcode, matchBarcode } from './api'
 import { shrinkPhoto } from './photo'
 
 /** What the internet knows about a product. The sources are empty for what it does not know. */
@@ -13,7 +13,8 @@ export type Match = {
 
 type State =
   | { step: 'idle' }
-  | { step: 'searching' }
+  /** With the sites that did not answer yet. It has none while it looks in the inventory. */
+  | { step: 'searching'; sites: string[] }
   | { step: 'taken'; product: Product }
   | { step: 'matched'; match: Match }
   | { step: 'failed'; error: unknown }
@@ -23,6 +24,9 @@ type State =
  * its `://` as `Ñ--`: see barcodes.go.
  */
 export const looksLikeBarcode = (text: string) => /^(\d{8,14}|https?[:Ñ][/-]{2}\S+)$/i.test(text)
+
+/** How often it asks which sites are pending. It is on this same PC, and most searches take less than a second. */
+const PROGRESS_MS = 100
 
 /** Finds what a barcode identifies. A new search replaces the one before. */
 export class BarcodeSearch {
@@ -45,7 +49,7 @@ export class BarcodeSearch {
       if (search === this.#last) this.state = state
       return search === this.#last
     }
-    update({ step: 'searching' })
+    update({ step: 'searching', sites: [] })
     let barcode: string
     try {
       const found = await getProductsByBarcode(scanned)
@@ -56,13 +60,27 @@ export class BarcodeSearch {
       update({ step: 'failed', error })
       return undefined
     }
+    let isSearching = true
+    const end = (state: State) => {
+      isSearching = false
+      return update(state)
+    }
     void findMatch(barcode).then(
       (match) => {
-        if (update({ step: 'matched', match })) onmatch(match)
+        if (end({ step: 'matched', match })) onmatch(match)
       },
-      (error) => update({ step: 'failed', error }),
+      (error) => end({ step: 'failed', error }),
     )
+    void this.#follow(barcode, (sites) => isSearching && update({ step: 'searching', sites }))
     return search === this.#last ? barcode : undefined
+  }
+
+  /** Tells which sites are pending until `update` returns false. */
+  async #follow(barcode: string, update: (sites: string[]) => boolean) {
+    // Without it, the search goes on the same.
+    while (update(await getPendingSites(barcode).catch(() => []))) {
+      await new Promise((resolve) => setTimeout(resolve, PROGRESS_MS))
+    }
   }
 }
 
