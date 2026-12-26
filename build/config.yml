@@ -1,0 +1,34 @@
+# Configuration for `wails3 dev`: Go changes rebuild and restart the app, while
+# Vite hot-reloads the frontend on its own.
+version: '3'
+
+dev_mode:
+  root_path: .
+  log_level: warn
+  debounce: 500
+  ignore:
+    dir:
+      - .git
+      - .task
+      - bin
+      - frontend
+    file:
+      - "*_test.go"
+    watched_extension:
+      - "*.go"
+      - "*.sql"
+    git_ignore: true
+  executes:
+    - cmd: wails3 task build DEV=true
+      type: blocking
+    - cmd: wails3 task dev:frontend
+      type: background
+      # The app gives up if Vite is not up within seconds of its start. The port
+      # must match VITE_PORT in Taskfile.yml.
+      readiness:
+        http: "http://localhost:9245/"
+        timeout: "60s"
+        interval: "200ms"
+    - cmd: wails3 task run
+      type: primary
+      exit_policy: shutdown

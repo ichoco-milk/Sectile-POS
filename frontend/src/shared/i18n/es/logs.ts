@@ -1,0 +1,16 @@
+export const logs = {
+  title: 'Logs',
+  source: 'Origen',
+  sources: { all: 'Todo', frontend: 'Frontend', backend: 'Backend' },
+  onlyErrors: 'Solo errores',
+  refresh: 'Actualizar',
+  copy: 'Copiar',
+  copied: 'Copiado',
+  copyFailed: 'No se pudo copiar',
+  clear: 'Limpiar',
+  clearQuestion: '¿Borrar todos los logs?',
+  clearWarning: 'Se borra el registro completo, no solo lo filtrado. No se puede deshacer.',
+  clearConfirm: 'Borrar todo',
+  empty: 'No hay registros para mostrar.',
+  limited: (limit: number) => `Se muestran los ${limit} más recientes.`,
+}

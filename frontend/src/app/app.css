@@ -1,0 +1,98 @@
+@import 'tailwindcss' source('..');
+
+/* While the user asks to see the keys: shared/keyboard/keyHints.ts. */
+@custom-variant shows-keys (:root[data-shows-keys] &);
+
+/* Design tokens. Components use these names, never raw colors. */
+@theme {
+  --font-sans: 'Segoe UI', system-ui, sans-serif;
+
+  --color-canvas: #eef1ee;
+  --color-surface: #ffffff;
+  --color-line: #c3ccc5;
+  --color-ink: #15211b;
+  --color-ink-muted: #4f5d55;
+  /* Primary is a fill, with on-primary text over it. Accent is for text and borders. */
+  --color-primary: #0b6b45;
+  --color-primary-hover: #095a3a;
+  --color-on-primary: #ffffff;
+  --color-accent: #0b6b45;
+  --color-danger: #a92318;
+  --color-focus: #1d4ed8;
+  /* The one of Windows, in both themes. */
+  --color-window-close: #c42b1c;
+  /* The name of a variable in a formula. */
+  --color-variable: #1d4ed8;
+  /* Around what the camera sees, in both themes. */
+  --color-camera: #000000;
+  --color-on-camera: #ffffff;
+  /* To tell the options of a menu apart at a glance. */
+  --color-violet: #7341c4;
+  --color-blue: #1d66c9;
+  --color-amber: #a65a00;
+  --color-green: #26773c;
+  --color-pink: #bd2f6c;
+  --color-slate: #51606e;
+
+  /* What lies over the canvas. */
+  --shadow-card: 0 1px 2px rgb(16 32 24 / 0.1), 0 2px 8px rgb(16 32 24 / 0.07);
+
+  /* What moves along a bar while nobody knows how much is left. */
+  --animate-slide: slide 1.5s ease-in-out infinite;
+
+  @keyframes slide {
+    from {
+      transform: translateX(-100%);
+    }
+    to {
+      transform: translateX(300%);
+    }
+  }
+}
+
+@layer base {
+  :root {
+    color-scheme: light;
+  }
+
+  :root[data-theme='dark'] {
+    color-scheme: dark;
+
+    --color-canvas: #101613;
+    --color-surface: #1a231e;
+    --color-line: #3a4840;
+    --color-ink: #e8eeea;
+    --color-ink-muted: #a3b1a9;
+    --color-primary: #0f7a50;
+    --color-primary-hover: #0d6b46;
+    --color-accent: #5fcf9c;
+    --color-danger: #ff9a8f;
+    --color-focus: #8ab4ff;
+    --color-variable: #8ab4ff;
+    --color-violet: #bd9cf5;
+    --color-blue: #82b4ff;
+    --color-amber: #f0b35e;
+    --color-green: #7fd08f;
+    --color-pink: #f593ba;
+    --color-slate: #aab8c5;
+  }
+
+  /* On the root element so that it also covers the page before the app starts. */
+  :root {
+    @apply bg-canvas text-ink select-none;
+  }
+
+  button,
+  label {
+    @apply cursor-pointer;
+  }
+
+  :focus-visible {
+    @apply focus-ring;
+  }
+}
+
+@utility focus-ring {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 3px;
+}

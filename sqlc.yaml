@@ -1,0 +1,21 @@
+# Generates internal/store from the queries, checked against the migrations.
+# Run `wails3 task generate` after changing either.
+version: "2"
+sql:
+  - engine: sqlite
+    schema: internal/database/migrations
+    queries: internal/database/queries
+    gen:
+      go:
+        package: store
+        out: internal/store
+        emit_pointers_for_null_types: true
+        overrides:
+          - column: variables.is_tax
+            go_type: bool
+          - column: products.is_example
+            go_type: bool
+          - column: sales.is_example
+            go_type: bool
+          - column: unapplied_events.is_waiting
+            go_type: bool

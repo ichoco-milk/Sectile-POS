@@ -1,0 +1,19 @@
+{
+  "compilerOptions": {
+    "target": "ESNext",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "verbatimModuleSyntax": true,
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "types": ["svelte", "vite/client", "node"],
+    // Keep in step with vite.config.ts. eslint.config.js says who may import what.
+    "paths": {
+      "$contract": ["./src/contract/index.ts"],
+      "$features/*": ["./src/features/*"],
+      "$shared/*": ["./src/shared/*"]
+    }
+  },
+  "include": ["src", "e2e", "*.config.ts"]
+}

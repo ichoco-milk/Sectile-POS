@@ -1,0 +1,384 @@
+# Project conventions
+
+What is specific to this project. General engineering rules are in `AGENTS.md`, and where
+code goes is in [architecture.md](architecture.md).
+
+## Setup
+
+Go 1.26+, Node 22.13+ and the pinned Wails CLI:
+
+```
+go install github.com/wailsapp/wails/v3/cmd/wails3@v3.2.0
+```
+
+`wails3 task` lists the available tasks. `wails3 task dev` rebuilds and restarts the app
+when Go or SQL changes, and hot-reloads the frontend.
+
+The browser tests use the installed browser: Edge on Windows, Chrome elsewhere.
+
+**Only one window for each data folder.** Opening the app again shows the one that there is,
+because Windows cannot rotate a log that two processes have open. To run `wails3 task dev`
+while the real app is open, set `POS_DATA_DIR`, and `POS_NETWORK_ADDRESS` to `127.0.0.1:43800`
+so that the PCs of the shop do not find it.
+
+## Data
+
+- **App data** is in `%APPDATA%\POS`: `pos.db`, `pos.log`, `pos.log.old`, `backups` and
+  `device.key`. Set `POS_DATA_DIR` to use another folder.
+- **`device.key` is what tells this PC from the others.** Only the same user of the same PC can read
+  it, so a folder that is copied to another PC gives that one an identity of its own.
+- **Migrations** are applied in order when the app starts. Never edit one that has shipped:
+  add another. Before them the app keeps a copy of the data, such as `backups/pos-v010.db`
+  for version 10, and without that copy it does not migrate. It keeps the last five.
+- **What there was before replacing the data** is also in `backups`: `pos-replaced-…` in the PC that got
+  others, by restoring a copy, by a repair or by being linked, and `pos-before-linking-…` in the one with
+  which it was linked. These are never deleted. Making the tables again leaves nothing there, since the new
+  file has everything.
+- **What the user does is saved as an event** (see [architecture.md](architecture.md#events)).
+  Saving something as it was records nothing.
+- **A new type of event, or a new field in one, comes with a migration,** even an empty one. When the version
+  of the database changes, the app tries again the events that it did not understand (`unapplied_events`).
+- **What applies an event returns `events.ErrMissing`** if it needs another one that is not here. It waits for
+  that one, and is not taken for one that makes no sense.
+- **IDs are UUIDs,** so that two PCs never give the same one.
+- **Deleting hides.** `deleted_at` says when. The product stays in Productos eliminados, from
+  where it can be restored as it was, and its barcode is free for another one meanwhile. A
+  query for what the user has must leave out what was deleted.
+- **SQL** lives only in `internal/database/queries`. sqlc checks it against the migrations.
+  `internal/database` itself is the exception, since it runs before the schema exists.
+- **SQLite does not know how large each table is.** A query that joins a small one with `events` or
+  `field_versions` starts from the small one only with `CROSS JOIN`. An index on a part of the JSON
+  (`data ->> 'id'`) is used only if what it is compared with has a `+` before (`= +record_id`). Look at the plan
+  of such a query (`EXPLAIN QUERY PLAN`): `SCAN events` reads the whole history.
+- **Tests** use a real temporary SQLite file, never a mock. That of a migration writes the file
+  that the version before left, and checks what there is after it.
+
+## Copies of the data
+
+- **They go to a folder that the user chooses,** each hour if there were changes, when the app
+  closes, and when the user asks. The last one of each day is kept, for the last 14 days that
+  have one.
+- **A copy is made here first** (`copying.db`) and is then copied as any other file. SQLite does
+  not trust the disks of other PCs, and somebody may take out a drive at any moment.
+- **A copy is deleted only if this database has all that it has.** The folder may have those of a
+  PC that broke and had the same name, or what there was before restoring another one.
+- **Restoring loses nothing.** What there was is copied to the folder first, and its files stay
+  in `backups` with the name `pos-replaced-…`. It works without a database too, because that is
+  when it is needed.
+- **The folder is never read to show the state** (`GET /api/backup`), since one of another PC may
+  take long to answer.
+- **In a network, restoring does not undo.** What the other PCs have comes back when they connect.
+
+## A damaged database
+
+- **It is looked for** when the app was not closed, as after a power failure, and while making each copy. Any answer
+  with `database_damaged` counts too. Home warns, and the repair is in the screen Copia de seguridad.
+- **A repair never needs the damaged file to open.** It reads its pages without SQLite (`internal/rebuild/pages.go`),
+  because one bad page can hide all the others. It starts from the last copy, adds the events that it finds and
+  makes the tables from them.
+- **It always ends with a database that works,** even an empty one, and says what is missing. The other PCs give back
+  what they have as soon as they connect.
+- **After changing it, or the tables that it reads,** damage many files at random:
+  `go test ./internal/rebuild -run RepairWith -damages 1500`.
+
+## Several PCs
+
+- **Nothing waits for another PC.** What the user does is saved here, and copied when it can be.
+- **A form sends only what the user changed,** and the `revision` that it got when it opened. So
+  saving never undoes what another PC did meanwhile, and what both changed is seen as such.
+- **A screen with data that others change reads it again with `onArrival`** (`features/devices`),
+  but never replaces what the user is writing. `ProductScreen` tells them instead.
+- **What is right on each PC is kept.** One rejects a barcode or a name of a variable that it already
+  has, but two can use the same without knowing. So a barcode gives a list of products, and the sale
+  asks which one it is. Of two variables, one is shown as `IVA_2`.
+- **Before what other PCs would see late or count twice,** such as deleting or counting, the screen
+  says which ones are not connected (`network.missing`). It never stops the user.
+- **`GET /api/network` is asked every two seconds** by every screen, so it only reads what this PC
+  knows.
+- **They use the port 43761,** by TCP and by UDP. A PC that is in no network listens only while its
+  screen Equipos is open, unless Windows already lets the others connect. Otherwise Windows would ask
+  everybody for a permission that most do not need.
+- **What is decided from several reads needs `events.InSnapshot`,** such as whether a PC is in the network.
+  The events that arrive in between would make them contradict each other.
+- **The settings of the payments have no conflict.** They are few and easy to see, so the last ones that
+  were saved stay.
+- **Windows needs a rule** to let the others connect. The installer and a button in Equipos run
+  `pos.exe open-firewall` as an administrator, which adds it for that program.
+- **If the log says that the tables of two PCs with the same events are not the same,** there is a mistake in what
+  applies an event. The PCs put it right by themselves, but it will happen again until somebody finds it.
+- **In the tests,** `internal/replication` has the databases of several PCs, `internal/network` several
+  PCs in one process, and `e2e/pcs.ts` starts two real ones.
+
+## What the user has to decide
+
+- **Two products may be the same** if they have the same barcode, or if two PCs added them with the
+  same name (without looking at capitals nor accents) and one of them has no barcode. The user says
+  whether they are, and `distinct_products` keeps that they are not, so that nobody is asked again.
+- **Nothing is chosen for the user.** The screen marks what stays if they do not choose, which is what
+  all the PCs already show. The units of two products have no such thing: they may be the same ones, or
+  have to be added.
+- **Joining two products by mistake has a way back:** Separar en dos, in the product. It shows how each one is
+  left and asks how many units there are of each, because nobody else knows. That is why the photo that was left
+  out when they were joined is not deleted.
+- **Only linking two PCs joins many products at once:** those that are the same in all, and those with
+  something different if the user says which PC is right. A code that is not of a manufacturer, such as
+  `0001`, does not count if the names are different, because each shop makes up its own.
+- **The variables come first,** because they change the prices of many products.
+- **A decision sends the `revision` that the user was seeing.** If somebody decided first, the answer is
+  `already_settled`, and the screen goes on with the next one.
+
+## Installer
+
+- `wails3 task build:installer` makes `bin/pos-installer.exe`, which is how the app gets to other PCs.
+  It needs NSIS (`winget install NSIS.NSIS`).
+- It installs for every user, adds the rule of the firewall, and gets WebView2 if Windows does not have
+  it. To update a PC, close the app there and run the new one.
+- Neither installing nor uninstalling touches the data.
+
+## Money and formulas
+
+- **Whole numbers only.** Money is in cents (`$ 15,73` is `1573`) and percentages are in
+  basis points (`21%` is `2100`), in the database, in Go and in the API. The names say so:
+  `costCents`, `+2100bp`. A price is rounded once, at the end, to the cent.
+- **A price is a formula,** such as `LAPICES + IVA` or just `1500`. Only the
+  formula is stored, so changing a variable is one row and changes every price.
+- **The order does not count.** With any percentage, the price is the cost with each
+  percentage applied over the one before, plus the amounts: with a cost of 1000, both
+  `20% + 3000` and `3000 + 20%` are 4200. With only amounts, it is a fixed price.
+- **Percentages are not added together,** because taxes are charged on the price with the
+  markup in it. The form shows what each one adds, which `/api/formulas/price` returns.
+- **The names of variables are always in capitals,** however they are written.
+- **A variable stands for its own terms,** as if they were written in its place, and may
+  use other variables. One that leads back to itself is rejected when saving it.
+- **Formulas are stored with the IDs** of the variables (`+{id} +2100bp`), so renaming one
+  touches nothing else. Neither does deleting one: what used it goes on with what it stands
+  for, and shows that in its place, so every price stays. If it was a tax, that part starts to
+  count as profit.
+- **There is a single parser,** `internal/formula`. It always returns the text split in
+  tokens, with the first error if there is one. The frontend only paints them, and never
+  reads or calculates a formula: it asks `/api/formulas/price` and `/api/formulas/variable`.
+- **Prices are exact.** Rounding to the bills in use belongs to [cash payments](#payments), not to
+  the product, because a transfer can pay any amount.
+- **Taxes are not earned.** A variable can be a tax (`is_tax`), and then what it adds is
+  left out of the profit. It is taken from the final price, as taxes are: with 21%, it is
+  21 of every 121.
+- **After changing the parser,** also run its test with random texts:
+  `go test ./internal/formula -fuzz FuzzParse -fuzztime 30s`.
+- **To read and show amounts,** use `shared/money.ts`. Like formulas, it accepts a point or
+  a comma for the decimals, since numpads differ.
+
+## Quantity
+
+- **Counting is not the same as moving.** Writing `12` is a count: there are 12. Writing `+3` or
+  `-1` is a move: 3 came in, or 1 went out. The API receives which one it was, and never just
+  the result, because something may be sold meanwhile. A move is added to that, and a count
+  keeps what `moved` was, to know what came after it. The stock is the last count plus what
+  moved since then.
+- What the user writes is a whole number. The operations apply from left to right: `+1` to the
+  quantity that there is, and `3+1` starts again (`features/inventory/quantity.ts`). While the user
+  writes them, the result goes beside the label.
+- **The stock goes below 0 when more is sold than what was counted.** The user cannot count nor
+  take out that much, but can add less than what it lacks. Its field shows `−2` with another
+  character than the `-` of the keyboard, because `-2` takes out 2.
+
+## Sales
+
+- **What the customer has in the hand can always be sold:** without stock, deleted since it was
+  added, or with a barcode that nobody loaded. The app asks what it needs and never says no.
+- **A sale keeps what it needs of each product:** the name and the price that the customer saw, and
+  in its event also the cost and the taxes of that day. Changing the product later does not touch it.
+- **It is never changed nor deleted.** It is cancelled, once, which gives back the stock and keeps it
+  in the history.
+- **The screen makes its ID,** with its first product. After losing an answer it asks again with the
+  same one, and the sale is saved once. If the user changed it meanwhile, the answer is
+  `sale_exists`.
+- **The ticket (`A-0012`) is for people.** Its letter is that of the PC, which gets it when it is
+  linked. If two got the same, because they did not see each other, the last one changes its own. What
+  tells two sales apart is the ID.
+- **Its day is the date that it was in the shop,** which is saved with it. Do not calculate it again
+  from the time.
+- **The one that is being made** (`features/sales/cart.svelte.ts`) is in the storage of the browser,
+  like the preferences. It stays until it is charged or emptied.
+- **A sale of only examples is an example too,** and is deleted with them.
+
+## Payments
+
+- **Only cash is rounded, and always down.** By law (DNU 274/2019, art. 74) the difference is for the
+  customer, and the shop has to say so in a sign. What it is rounded to is a setting, which starts
+  at $ 10.
+- The backend does not reject a sale that was rounded in another way, because the setting may have
+  changed after the customer was told how much to pay. It only checks that it is less than the
+  largest step.
+- **The app does not see a transfer.** Who charges checks that it arrived.
+- The methods are in `internal/payments/payments.go`. The sales keep them, so their values never
+  change.
+
+## Search
+
+- `products.search_name` holds the name in lower case and without accents, as `searchable`
+  writes it. SQLite cannot compare that way by itself. Whatever changes a name has to write
+  both, and changing `searchable` needs a migration.
+- A product is found by words of its name or by its whole barcode, so scanning also works.
+- `features/inventory/highlight.ts` marks in the names what was found. It has to compare
+  letters as `searchable` does.
+- What is searched is in the address, like the page, so that coming back keeps it.
+
+## Barcodes
+
+- **A scanner is a keyboard** that writes the code and presses Enter. That is why Enter in
+  the barcode field looks for the code and goes on to the next field, instead of saving.
+- **Any code is accepted,** but only those that mean the same in every shop (EAN and UPC,
+  with a right check digit) are looked for on the internet.
+- **A QR of GS1 is the same product as its barcode.** It has a link with the number inside, and
+  `barcodes.Normalize` keeps only that. The lot and the expiry date that it may have are ignored. Any other
+  link is a code like the rest. The GS1 DataMatrix, as in medicines, is not read yet.
+- **`internal/barcodes/sites.go` lists the sites,** in rounds and by preference. Those of a
+  round are asked at once, and the next round only if the name or the photo is missing. To
+  add one, write its find function and choose its place.
+- **A site can fail or disappear.** It is skipped, and the log says why. The supermarkets
+  have a public catalog, but do not offer it as a service, and may close it at any time.
+- **Mind the limits.** Per minute, Open Food Facts allows 15 searches and BarrasAR 60,
+  which is why they are only asked for what the supermarkets do not know. The supermarkets
+  do not publish theirs.
+- **Only the barcode leaves this PC,** never anything about the shop. Open Food Facts would
+  like a contact address in the `User-Agent`: add one when the app has it.
+- **What the user wrote is never replaced.** The form says which site each thing came
+  from, as their licenses ask.
+- **Tests never use the internet.** In Go, the client gets a fake transport; in the browser
+  tests, use `fakeInternet`.
+
+## Photos
+
+- **A photo is known by its content.** Its address is its SHA-256, so the same photo is stored
+  once, and another one has another address.
+- A photo is a square of 512 pixels. A file with another shape opens `CropDialog`, whose
+  canvas is already the result. From afar the whole photo fits, with white margins.
+- That of the camera is the square that the dialog shows, so what the user sees is what they get.
+- The camera is on only while its dialog is open, and the last one used is remembered.
+- Windows gives access without asking, since Wails allows it when `Permissions` is empty in
+  `main.go`. If anything is added there, add the camera too.
+- `e2e/camera.spec.ts` uses the pretend cameras of the browser.
+
+## API
+
+- **The contract** is `internal/api/contract`. The frontend's types are generated from it.
+- **Errors** carry a code. The frontend translates it in `shared/i18n/es/errors.ts`, and
+  the type check fails if a code has no text. The message is for developers.
+- In the contract, the constants of an enum start with the name of its type
+  (`ErrorCodeNotFound`), or tygo does not generate a union.
+
+## Texts
+
+- Never write a text in a component: use `i18n.t`.
+- Spanish (`shared/i18n/es`) defines which texts exist. A new language is another folder
+  with the same shape, listed in `i18n.svelte.ts`; the type check reports what it lacks.
+- Format dates and numbers with `Intl` and `i18n.language`.
+
+## Window
+
+- **Every screen is a `shared/ui/Screen.svelte`,** which puts its title, Volver and its
+  main actions in the title bar. The window has no frame of its own (`Frameless` in
+  `main.go`), so the bar also moves, maximizes and closes it.
+- What can be clicked in the bar does not move the window. For a new kind of control, add
+  it to the two lists in `TitleBar.svelte`.
+- **It has to fit in the smallest window,** 640 × 480, where the search gets
+  narrower. `e2e/window.spec.ts` checks every screen: add the new ones there.
+- In a browser there are no window buttons, and `shared/appWindow.ts` must not be called.
+
+## Buttons
+
+- **In the title bar they are only an icon** (`iconOnly`), which says what it does on hover
+  or with the focus. So are those over a photo.
+- What saves, charges, confirms or opens a section always has its text, because a wrong
+  guess there is costly. Nor does an icon alone replace a text that nobody would guess.
+- `primary` is for the action that a screen or dialog is for: one at most.
+- The help of a field shows only while the focus is in it. What the user has to see from
+  elsewhere, such as the answer of a search, is its `status`.
+
+## Styles
+
+Colors are the tokens in `app/app.css`, which define the light and the dark theme. Never
+use a raw color in a component.
+
+## Keyboard
+
+Everything can be done without a mouse, and nothing has to be memorized: each button shows
+its key, and F1 lists those of the screen. Those with only an icon show it on hover, and all
+at once while Ctrl is held.
+
+**Screens name an action, never a key.** `shared/keyboard/actions.ts` says which keys each
+action has, so that a key means the same everywhere:
+
+| Action | Keys |
+|--------|------|
+| Move | Arrows, 8 4 6 2 |
+| Accept | Enter, which clicks the focused button |
+| Go back or cancel | Escape, 0. Only Escape where there is something to write |
+| Add | + |
+| Remove | - |
+| Change how many are being sold | + and - |
+| Empty the sale | F9 |
+| Change page | Page Up and Page Down, 9 and 3 |
+| Change day | Left and right, 4 and 6 |
+| Move in a form | Arrows. In the list of a field, up and down choose from it. Left and right leave a text from its edges |
+| Show the variables | F4 |
+| Search | F3. Enter goes to the results, and Escape clears it |
+| Show what was deleted | F8. There, + restores |
+| Refresh, copy | F2, F3 |
+| Zoom a photo | + and - |
+| List the shortcuts | F1 |
+
+What a digit does depends on the kind of screen:
+
+- **Menu:** it chooses the option in that position. Use `KeypadGrid`: the digits of an
+  option decide both its place and its key, so the screen always matches the numpad.
+- **List:** it moves or changes page, as printed on the numpad. Use `moveFocus`, mark the
+  selected item with `aria-current`, and keep one selected at all times. `scrollArea` is
+  for content with nothing to select.
+- **Field:** it writes, and so do + and -. Only Escape goes back:
+  use `isForm` in the `Screen`, or `leaveForm` in a dialog. Enter saves, with `submits`,
+  except in the field for a barcode.
+  - `moveInForm` in the `<form>` makes the arrows go to the nearest field or button, and `focusFirst`
+    puts the focus where they start.
+  - Each one has a `digit`, shown beside its name, and is placed as on the numpad when
+    the form is a grid, as in the product. 3 saves. While writing it needs Ctrl
+    (Ctrl + 5), because alone it is part of the text. Alt does not work: Windows uses it to
+    write characters by their number.
+
+Rules:
+
+- **A shortcut is a click.** Give `action` to a `Button`. Its keys work while it is on the
+  screen and do nothing while it is disabled. There are no shortcuts without a button.
+- **No key deletes or charges on its own.** Such an action opens a `ConfirmDialog`, where
+  Enter confirms. A held key acts once, so one press never opens and confirms. If the action takes long, give
+  it a `progress`: the dialog says that and cannot be closed until it ends.
+- **A scanner out of a field does nothing.** It writes like a keyboard, so its digits would
+  click buttons, its `-` would ask to delete and its Enter would accept. Out of a field, a
+  character waits 50 ms for another one: three in a row are a scan and are ignored, and so is
+  an Enter that comes that soon. In the tests, press such keys with `pressSlowly` (`e2e/keys.ts`).
+- **A screen that is for scanning listens with `onScan`** (`shared/keyboard/scanner.ts`). It gets the
+  code wherever the focus is, even in a dialog, and the field that had the focus stays as it was.
+- **Leaving a form asks first** if something written would be lost: give `onback` to the
+  `Screen`. What a scanner filled in does not count, because scanning again brings it back.
+- **An option that does nothing yet is `disabled`** and says so. The arrows skip it.
+- **F5 is not available,** because it reloads the page.
+- An open dialog blocks the shortcuts behind it. Two buttons with the same key are an
+  uncaught error, which fails the browser tests.
+
+## Preferences
+
+Language and theme belong to each PC, so they live in its browser storage and not in the
+database.
+
+**Developer mode** (`shared/developerMode.svelte.ts`) is another one. What is not for who
+runs a shop, such as the logs, shows in the settings only while it is on. It also adds
+example products (`internal/products/examples.go`), which are marked so that they can be
+deleted without touching the rest. Saving one makes it a product like any other.
+
+## Logs
+
+- One file holds both sides. `source` says which one wrote each entry.
+- Entries are in English and are not translated. Uncaught frontend errors are sent on
+  their own; the backend logs an error once, where it handles it.
+- **The log is not a business record.** It rotates and the user can clear it. Facts such as
+  a completed sale go in the database; the log gets at most a technical line about them.

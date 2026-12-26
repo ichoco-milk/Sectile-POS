@@ -1,0 +1,7 @@
+# Generates the frontend's types from the Go contract. Run `wails3 task generate`.
+packages:
+  - path: pos/internal/api/contract
+    output_path: frontend/src/contract/index.ts
+    enum_style: union
+    type_mappings:
+      time.Time: string

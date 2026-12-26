@@ -1,0 +1,55 @@
+import { untrack } from 'svelte'
+import type { Device, NetworkResponse } from '$contract'
+import { i18n } from '$shared/i18n/i18n.svelte'
+import { poll } from '$shared/poll'
+import { getNetwork } from './api'
+
+const POLL_MS = 2000
+
+let current = $state.raw<NetworkResponse>()
+
+const missing = $derived(current?.devices.filter(({ isThis, status }) => !isThis && status !== 'connected') ?? [])
+
+function describe(devices: Device[]): { names: string; count: number } | null {
+  if (devices.length === 0) return null
+  const names = new Intl.ListFormat(i18n.language).format(devices.map(({ name }) => name))
+  return { names, count: devices.length }
+}
+
+/** What this PC knows of the others that share its data. */
+export const network = {
+  /** Undefined until the backend answers. */
+  get current() {
+    return current
+  },
+  /** The PCs that do not get now what is done here, as in "Caja 2 y Caja 3". Null if they all do. */
+  get missing() {
+    return describe(missing)
+  },
+  /** Those that are missing, without counting one of them. */
+  missingBesides: (id: string) => describe(missing.filter((device) => device.id !== id)),
+  /** The name of a PC, which may no longer be in the network. */
+  nameOf(id: string): string {
+    const known = [...(current?.devices ?? []), ...(current?.formerDevices ?? [])]
+    return known.find((device) => device.id === id)?.name ?? i18n.t.devices.unknownDevice
+  },
+  async refresh() {
+    // If it fails, the last answer is still the best one.
+    current = await getNetwork().catch(() => current)
+  },
+}
+
+/** Keeps the network up to date until the function that it returns is called. */
+export const watchNetwork = () => poll(network.refresh, POLL_MS)
+
+/** Runs each time that something comes from another PC, while the component that calls it is on the screen. */
+export function onArrival(run: () => void) {
+  let seen: number | undefined
+  $effect(() => {
+    const arrivals = current?.arrivals
+    if (arrivals === undefined || arrivals === seen) return
+    const isFirst = seen === undefined
+    seen = arrivals
+    if (!isFirst) untrack(run)
+  })
+}

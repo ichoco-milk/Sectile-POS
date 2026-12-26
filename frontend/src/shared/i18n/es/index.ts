@@ -1,0 +1,36 @@
+import { backup } from './backup'
+import { common } from './common'
+import { devices } from './devices'
+import { errors } from './errors'
+import { home } from './home'
+import { inventory } from './inventory'
+import { keyboard } from './keyboard'
+import { logs } from './logs'
+import { merge } from './merge'
+import { payments } from './payments'
+import { review } from './review'
+import { sales } from './sales'
+import { settings } from './settings'
+import { variables } from './variables'
+import { window } from './window'
+
+// Spanish defines which texts exist; every other language must match its shape.
+export const es = {
+  backup,
+  common,
+  devices,
+  errors,
+  home,
+  inventory,
+  keyboard,
+  logs,
+  merge,
+  payments,
+  review,
+  sales,
+  settings,
+  variables,
+  window,
+}
+
+export type Messages = typeof es

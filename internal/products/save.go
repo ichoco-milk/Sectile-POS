@@ -1,0 +1,255 @@
+package products
+
+import (
+	"cmp"
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	"github.com/google/uuid"
+
+	"pos/internal/barcodes"
+	"pos/internal/events"
+	"pos/internal/formula"
+	"pos/internal/store"
+	"pos/internal/variables"
+)
+
+// Create adds a product, with an image unless it is nil, and returns its ID.
+func Create(ctx context.Context, db *sql.DB, details Details, image *Image) (string, error) {
+	// Without a price it is wrong, as if the user had left it empty.
+	details.Price = cmp.Or(details.Price, &Price{})
+	id := uuid.NewString()
+	err := events.InTransaction(ctx, db, func(queries *store.Queries) error {
+		createdAt, err := nextCreation(ctx, queries)
+		if err != nil {
+			return err
+		}
+		return saveNew(ctx, queries, store.Product{ID: id, CreatedAt: createdAt}, details, image)
+	})
+	if err != nil {
+		return "", fmt.Errorf("create product: %w", err)
+	}
+	return id, nil
+}
+
+// Update changes a product. The revision is that of GetToChange, of when the user began. It is empty to
+// change what there is now. A nil image leaves the current one.
+func Update(ctx context.Context, db *sql.DB, id, revision string, details Details, image *Image) error {
+	err := events.InTransaction(ctx, db, func(queries *store.Queries) error {
+		current, err := findProduct(ctx, queries, id)
+		if err != nil {
+			return err
+		}
+		if current.IsExample {
+			return saveNew(ctx, queries, current, details, image)
+		}
+		seen, err := readRevision(ctx, queries, current.ID)
+		if revision != "" {
+			seen, err = decodeRevision(ctx, queries, revision)
+		}
+		if err != nil {
+			return err
+		}
+		return save(ctx, queries, current, false, seen, details, image)
+	})
+	if err != nil {
+		return fmt.Errorf("update product %s: %w", id, err)
+	}
+	return nil
+}
+
+// Delete takes a product out of the inventory, from where it can be restored. Deleting one
+// that is already gone succeeds, since the result is the same.
+func Delete(ctx context.Context, db *sql.DB, id string) error {
+	err := events.InTransaction(ctx, db, func(queries *store.Queries) error {
+		product, err := findProduct(ctx, queries, id)
+		if errors.Is(err, ErrNotFound) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		return setDeleted(ctx, queries, product, true)
+	})
+	if err != nil {
+		return fmt.Errorf("delete product %s: %w", id, err)
+	}
+	return nil
+}
+
+// Restore brings back a deleted product as it was. It returns ErrBarcodeTaken if another one
+// has its barcode since then.
+func Restore(ctx context.Context, db *sql.DB, id string) error {
+	err := events.InTransaction(ctx, db, func(queries *store.Queries) error {
+		product, err := queries.GetProduct(ctx, id)
+		if errors.Is(err, sql.ErrNoRows) {
+			return ErrNotFound
+		}
+		if err != nil {
+			return err
+		}
+		if product.DeletedAt == nil {
+			return nil
+		}
+		if err := checkBarcode(ctx, queries, product.Barcode, product.ID); err != nil {
+			return err
+		}
+		return setDeleted(ctx, queries, product, false)
+	})
+	if err != nil {
+		return fmt.Errorf("restore product %s: %w", id, err)
+	}
+	return nil
+}
+
+// nextCreation returns the date for a new product, which goes first in the inventory even if
+// the clock of the PC went back.
+func nextCreation(ctx context.Context, queries *store.Queries) (int64, error) {
+	last, err := queries.GetLastCreation(ctx)
+	if err != nil {
+		return 0, fmt.Errorf("read the date of the newest product: %w", err)
+	}
+	return max(time.Now().UnixMilli(), last+1), nil
+}
+
+// saveNew records a product that has no events yet, which is what an example is too.
+func saveNew(ctx context.Context, queries *store.Queries, current store.Product, details Details, image *Image) error {
+	// Nobody saw another version. But a sale may already have had this example, with others.
+	seen, err := readRevision(ctx, queries, current.ID)
+	if err != nil {
+		return err
+	}
+	return save(ctx, queries, current, true, seen, details, image)
+}
+
+// save checks what the user wants, and records only what is different from the current
+// product. A new one is recorded whole.
+func save(
+	ctx context.Context, queries *store.Queries, current store.Product, isNew bool, seen revision, details Details, image *Image,
+) error {
+	set, err := variables.Load(ctx, queries)
+	if err != nil {
+		return err
+	}
+	wanted, err := details.row(set, current)
+	if err != nil {
+		return err
+	}
+	// Two PCs may have used the same barcode without knowing. That is no reason to reject another change.
+	if !equal(wanted.Barcode, current.Barcode) {
+		if err := checkBarcode(ctx, queries, wanted.Barcode, current.ID); err != nil {
+			return err
+		}
+	}
+	if image != nil {
+		hash := image.hash()
+		wanted.ImageHash = &hash
+		err := queries.SaveImage(ctx, store.SaveImageParams{Hash: hash, MediaType: image.MediaType, Content: image.Content})
+		if err != nil {
+			return fmt.Errorf("save image: %w", err)
+		}
+	}
+
+	event, before := change{ID: current.ID}, current
+	if isNew {
+		event.CreatedAt, before = current.CreatedAt, store.Product{}
+	}
+	event.Changes = difference(before, wanted, seen.Versions)
+	if err := event.setQuantity(current, isNew, details.Quantity, seen); err != nil {
+		return err
+	}
+	if event.isEmpty() {
+		return nil
+	}
+	return record(ctx, queries, event)
+}
+
+// row returns the product with these details, or what is wrong with them. The quantity is not
+// a detail like the others: see setQuantity.
+func (d Details) row(set variables.Set, current store.Product) (store.Product, error) {
+	row := current
+	if d.Name != nil {
+		row.Name = strings.TrimSpace(*d.Name)
+	}
+	if row.Name == "" || utf8.RuneCountInString(row.Name) > maxNameChars {
+		return store.Product{}, fmt.Errorf("%w: the name must have 1 to %d characters", ErrInvalid, maxNameChars)
+	}
+	if d.Barcode != nil {
+		barcode := barcodes.Normalize(*d.Barcode)
+		if utf8.RuneCountInString(barcode) > maxBarcodeChars {
+			return store.Product{}, fmt.Errorf("%w: the barcode must have up to %d characters", ErrInvalid, maxBarcodeChars)
+		}
+		row.Barcode = nil
+		if barcode != "" {
+			row.Barcode = &barcode
+		}
+	}
+	if d.Price != nil {
+		cost := d.Price.CostCents
+		if cost != nil && (*cost < 0 || *cost > formula.MaxCents) {
+			return store.Product{}, fmt.Errorf("%w: the cost must be between 0 and %d cents", ErrInvalid, formula.MaxCents)
+		}
+		parsed, err := set.ParsePrice(d.Price.Formula, cost, current.Formula)
+		if err != nil {
+			return store.Product{}, err
+		}
+		row.CostCents, row.Formula = cost, new(parsed.Encode())
+	}
+	return row, nil
+}
+
+// difference returns the fields that have to change to turn a product into the wanted one,
+// except for its quantity. The versions are those that the user was seeing.
+func difference(current, wanted store.Product, seen events.Versions) changes {
+	var changed changes
+	if wanted.Name != current.Name {
+		changed.Name = events.NewChange(wanted.Name, seen["name"])
+	}
+	if !equal(wanted.Barcode, current.Barcode) {
+		changed.Barcode = events.NewChange(orEmpty(wanted.Barcode), seen["barcode"])
+	}
+	if !hasSamePrice(wanted, current) {
+		changed.Price = events.NewChange(price{CostCents: wanted.CostCents, Formula: wanted.Formula}, seen["price"])
+	}
+	if !equal(wanted.ImageHash, current.ImageHash) {
+		changed.Image = events.NewChange(orEmpty(wanted.ImageHash), seen["image"])
+	}
+	return changed
+}
+
+// checkBarcode returns ErrBarcodeTaken if a product other than the one with that ID has
+// the barcode.
+func checkBarcode(ctx context.Context, queries *store.Queries, barcode *string, id string) error {
+	owners, err := queries.ListProductsByBarcode(ctx, barcode)
+	if err != nil {
+		return fmt.Errorf("check the barcode: %w", err)
+	}
+	if slices.ContainsFunc(owners, func(owner store.Product) bool { return owner.ID != id }) {
+		return ErrBarcodeTaken
+	}
+	return nil
+}
+
+func setDeleted(ctx context.Context, queries *store.Queries, product store.Product, isDeleted bool) error {
+	if product.IsExample {
+		product.DeletedAt = nil
+		if isDeleted {
+			product.DeletedAt = new(time.Now().UnixMilli())
+		}
+		return queries.SaveProduct(ctx, store.SaveProductParams(product))
+	}
+	versions, err := events.ReadVersions(ctx, queries, product.ID)
+	if err != nil {
+		return err
+	}
+	return record(ctx, queries, change{
+		ID:      product.ID,
+		Changes: changes{Deleted: events.NewDeletion(isDeleted, versions[product.ID])},
+	})
+}
