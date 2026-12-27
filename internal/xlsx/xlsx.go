@@ -34,9 +34,10 @@ type Name struct {
 type Sheet struct {
 	Name    string
 	Columns []Column
-	// RowCount is how many Rows there are.
+	// RowCount is how many Rows there are. If there are others, the file is not written.
 	RowCount int
-	Rows     iter.Seq[[]Cell]
+	// Rows are asked for as they are written, so they never have to be in memory together. An error stops the file.
+	Rows iter.Seq2[[]Cell, error]
 	// Note is a text below the rows. It is empty if there is none.
 	Note string
 	// IsLocked asks Excel to not let the user write in it. There is no password.

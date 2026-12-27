@@ -10,20 +10,26 @@ export class ApiError extends Error {
   }
 }
 
-/** Calls the backend. It throws an ApiError unless the response is a success. */
+/**
+ * Calls the backend. A body is sent as JSON, unless it is the content of a file. The signal gives up before the time is
+ * over. It throws an ApiError unless the response is a success.
+ */
 export async function request(
   method: 'GET' | 'POST' | 'PUT' | 'DELETE',
   path: string,
   body?: unknown,
   timeoutMs = TIMEOUT_MS,
+  signal?: AbortSignal,
 ): Promise<Response> {
+  const isFile = body instanceof ArrayBuffer
+  const timeout = AbortSignal.timeout(timeoutMs)
   let response: Response
   try {
     response = await fetch(path, {
       method,
-      headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
-      body: body === undefined ? undefined : JSON.stringify(body),
-      signal: AbortSignal.timeout(timeoutMs),
+      headers: body === undefined ? undefined : { 'Content-Type': isFile ? 'application/octet-stream' : 'application/json' },
+      body: body === undefined || isFile ? body : JSON.stringify(body),
+      signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
     })
   } catch (cause) {
     throw new ApiError('no_response', `${method} ${path}: ${cause}`, { cause })

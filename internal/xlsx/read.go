@@ -7,8 +7,10 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"iter"
 	"path"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -23,11 +25,11 @@ var (
 )
 
 const (
-	// maxPartBytes and maxTotalBytes bound what a small file can grow to.
-	maxPartBytes  = 200 << 20
-	maxTotalBytes = 400 << 20
-	// MaxReadRows and MaxReadColumns are those with something. What is in a later column is ignored.
-	MaxReadRows    = 50_000
+	// These bound what a small file can grow to. The rows of a sheet pass one by one, but the texts that they share are all in
+	// memory, because any of them can be in any cell.
+	maxPartBytes = 400 << 20
+	maxTextBytes = 100 << 20
+	// MaxReadColumns are those that are read. What is in a later one is ignored.
 	MaxReadColumns = 100
 )
 
@@ -36,9 +38,7 @@ var oldFile = []byte{0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1}
 
 // File is one to read.
 type File struct {
-	parts map[string]*zip.File
-	// left is how many bytes can still be read.
-	left   int64
+	parts  map[string]*zip.File
 	sheets []sheetPart
 	texts  []string
 }
@@ -82,16 +82,18 @@ func (r Row) Column(column int) Value {
 	return r.Values[column]
 }
 
-// Open reads which sheets there are, and the texts that they share.
-func Open(content []byte) (*File, error) {
-	if bytes.HasPrefix(content, oldFile) {
+// Open reads which sheets there are, and the texts that they share. The rest of the content is read later, so it has to stay
+// there meanwhile.
+func Open(content io.ReaderAt, size int64) (*File, error) {
+	start := make([]byte, len(oldFile))
+	if _, err := content.ReadAt(start, 0); err == nil && bytes.Equal(start, oldFile) {
 		return nil, ErrOld
 	}
-	archive, err := zip.NewReader(bytes.NewReader(content), int64(len(content)))
+	archive, err := zip.NewReader(content, size)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrInvalid, err)
 	}
-	file := &File{parts: make(map[string]*zip.File, len(archive.File)), left: maxTotalBytes}
+	file := &File{parts: make(map[string]*zip.File, len(archive.File))}
 	for _, part := range archive.File {
 		file.parts[strings.ToLower(strings.TrimPrefix(part.Name, "/"))] = part
 	}
@@ -186,7 +188,7 @@ func (f *File) Sheets() []string {
 }
 
 // open returns the decoder of a part, which counts what it reads.
-func (f *File) open(name string) (*xml.Decoder, func() error, error) {
+func (f *File) open(name string, maxBytes int64) (*xml.Decoder, func() error, error) {
 	part := f.parts[strings.ToLower(name)]
 	if part == nil {
 		return nil, nil, fmt.Errorf("%w: it lacks %s", ErrInvalid, name)
@@ -195,11 +197,10 @@ func (f *File) open(name string) (*xml.Decoder, func() error, error) {
 	if err != nil {
 		return nil, nil, fmt.Errorf("%w: open %s: %w", ErrInvalid, name, err)
 	}
-	return xml.NewDecoder(&bounded{file: f, reader: reader, left: maxPartBytes}), reader.Close, nil
+	return xml.NewDecoder(&bounded{reader: reader, left: maxBytes}), reader.Close, nil
 }
 
 type bounded struct {
-	file   *File
 	reader io.Reader
 	left   int64
 }
@@ -207,15 +208,14 @@ type bounded struct {
 func (b *bounded) Read(buffer []byte) (int, error) {
 	count, err := b.reader.Read(buffer)
 	b.left -= int64(count)
-	b.file.left -= int64(count)
-	if b.left < 0 || b.file.left < 0 {
+	if b.left < 0 {
 		return 0, ErrTooLarge
 	}
 	return count, err
 }
 
 func (f *File) decode(name string, target any) error {
-	decoder, closePart, err := f.open(name)
+	decoder, closePart, err := f.open(name, maxTextBytes)
 	if err != nil {
 		return err
 	}
@@ -250,7 +250,7 @@ func (t textPart) String() string {
 }
 
 func (f *File) readTexts(name string) error {
-	return f.each(name, "si", func(decoder *xml.Decoder, start xml.StartElement) error {
+	return f.each(name, "si", maxTextBytes, func(decoder *xml.Decoder, start xml.StartElement) error {
 		var text textPart
 		if err := decoder.DecodeElement(&text, &start); err != nil {
 			return err
@@ -261,8 +261,8 @@ func (f *File) readTexts(name string) error {
 }
 
 // each reads the elements with a name, one at a time.
-func (f *File) each(name, element string, read func(*xml.Decoder, xml.StartElement) error) error {
-	decoder, closePart, err := f.open(name)
+func (f *File) each(name, element string, maxBytes int64, read func(*xml.Decoder, xml.StartElement) error) error {
+	decoder, closePart, err := f.open(name, maxBytes)
 	if err != nil {
 		return err
 	}
@@ -275,11 +275,17 @@ func (f *File) each(name, element string, read func(*xml.Decoder, xml.StartEleme
 		if start, isStart := token.(xml.StartElement); err == nil && isStart && start.Name.Local == element {
 			err = read(decoder, start)
 		}
+		if errors.Is(err, errStopped) {
+			return nil
+		}
 		if err != nil {
 			return invalid(name, err)
 		}
 	}
 }
+
+// errStopped means that whoever asked for the rows has enough.
+var errStopped = errors.New("stopped")
 
 type rowPart struct {
 	Number int        `xml:"r,attr"`
@@ -304,41 +310,40 @@ type sharedFormula struct {
 	column, row int
 }
 
-// Rows returns those of a sheet that have something.
-func (f *File) Rows(sheet string) ([]Row, error) {
-	var target string
-	for _, part := range f.sheets {
-		if part.name == sheet {
-			target = part.path
+// Rows reads those of a sheet that have something, one by one, so that they are never in memory together. After an error there
+// are no more.
+func (f *File) Rows(sheet string) iter.Seq2[Row, error] {
+	return func(yield func(Row, error) bool) {
+		at := slices.IndexFunc(f.sheets, func(part sheetPart) bool { return part.name == sheet })
+		if at < 0 {
+			yield(Row{}, fmt.Errorf("%w: it has no sheet %q", ErrInvalid, sheet))
+			return
+		}
+		shared := make(map[string]sharedFormula)
+		number := 0
+		err := f.each(f.sheets[at].path, "row", maxPartBytes, func(decoder *xml.Decoder, start xml.StartElement) error {
+			var part rowPart
+			if err := decoder.DecodeElement(&part, &start); err != nil {
+				return err
+			}
+			// The numbers may be missing, and then they are one after the other.
+			number++
+			if part.Number > 0 {
+				number = part.Number
+			}
+			row, err := f.newRow(number, part.Cells, shared)
+			if err != nil || len(row.Values) == 0 {
+				return err
+			}
+			if !yield(row, nil) {
+				return errStopped
+			}
+			return nil
+		})
+		if err != nil {
+			yield(Row{}, err)
 		}
 	}
-	if target == "" {
-		return nil, fmt.Errorf("%w: it has no sheet %q", ErrInvalid, sheet)
-	}
-	var rows []Row
-	shared := make(map[string]sharedFormula)
-	number := 0
-	err := f.each(target, "row", func(decoder *xml.Decoder, start xml.StartElement) error {
-		var part rowPart
-		if err := decoder.DecodeElement(&part, &start); err != nil {
-			return err
-		}
-		// The numbers may be missing, and then they are one after the other.
-		number++
-		if part.Number > 0 {
-			number = part.Number
-		}
-		row, err := f.newRow(number, part.Cells, shared)
-		if err != nil || len(row.Values) == 0 {
-			return err
-		}
-		if len(rows) == MaxReadRows {
-			return ErrTooLarge
-		}
-		rows = append(rows, row)
-		return nil
-	})
-	return rows, err
 }
 
 func (f *File) newRow(number int, cells []cellPart, shared map[string]sharedFormula) (Row, error) {

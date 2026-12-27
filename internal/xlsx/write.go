@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"bufio"
 	"encoding/xml"
+	"errors"
 	"fmt"
 	"io"
 	"strconv"
@@ -43,7 +44,7 @@ const styles = xmlHeader + `<styleSheet xmlns="` + mainNamespace + `">` +
 	`<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>` +
 	`</styleSheet>`
 
-// Write writes the file whole.
+// Write writes a file. If it fails, what is already in the target is not one.
 func Write(target io.Writer, book Workbook) error {
 	archive := zip.NewWriter(target)
 	parts := []struct{ path, content string }{
@@ -72,8 +73,7 @@ func Write(target io.Writer, book Workbook) error {
 			return err
 		}
 		buffered := bufio.NewWriter(file)
-		writeSheet(buffered, sheet, i == 0)
-		if err := buffered.Flush(); err != nil {
+		if err := errors.Join(writeSheet(buffered, sheet, i == 0), buffered.Flush()); err != nil {
 			return fmt.Errorf("write the sheet %s: %w", sheet.Name, err)
 		}
 	}
@@ -129,8 +129,8 @@ func (s Sheet) area(fixed string) string {
 	return fmt.Sprintf("%sA%s1:%s%s%s%d", fixed, fixed, fixed, ColumnLetters(len(s.Columns)-1), fixed, s.RowCount+1)
 }
 
-// writeSheet leaves the errors to the last Flush.
-func writeSheet(out *bufio.Writer, sheet Sheet, isFirst bool) {
+// writeSheet returns only the errors of the rows. Those of writing are left to the last Flush.
+func writeSheet(out *bufio.Writer, sheet Sheet, isFirst bool) error {
 	fmt.Fprint(out, xmlHeader, `<worksheet xmlns="`, mainNamespace, `"><sheetViews><sheetView `)
 	if isFirst {
 		fmt.Fprint(out, `tabSelected="1" `)
@@ -150,13 +150,19 @@ func writeSheet(out *bufio.Writer, sheet Sheet, isFirst bool) {
 	}
 	fmt.Fprint(out, `</row>`)
 	number := 1
-	for row := range sheet.Rows {
+	for row, err := range sheet.Rows {
+		if err != nil {
+			return err
+		}
 		number++
 		fmt.Fprintf(out, `<row r="%d">`, number)
 		for i, cell := range row {
 			writeCell(out, i, number, int(sheet.Columns[i].Format), cell)
 		}
 		fmt.Fprint(out, `</row>`)
+	}
+	if number-1 != sheet.RowCount {
+		return fmt.Errorf("it has %d rows, and there were %d", number-1, sheet.RowCount)
 	}
 	if sheet.Note != "" {
 		fmt.Fprintf(out, `<row r="%d">`, number+2)
@@ -178,6 +184,7 @@ func writeSheet(out *bufio.Writer, sheet Sheet, isFirst bool) {
 		}
 	}
 	fmt.Fprint(out, `</worksheet>`)
+	return nil
 }
 
 func writeCell(out *bufio.Writer, column, row, style int, cell Cell) {

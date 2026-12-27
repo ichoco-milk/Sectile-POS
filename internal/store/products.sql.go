@@ -25,6 +25,18 @@ func (q *Queries) AddStockMove(ctx context.Context, arg AddStockMoveParams) erro
 	return err
 }
 
+const countCurrentProducts = `-- name: CountCurrentProducts :one
+SELECT count(*) FROM products WHERE deleted_at IS NULL
+`
+
+// Those of ListProductsAfter.
+func (q *Queries) CountCurrentProducts(ctx context.Context) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countCurrentProducts)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const countProducts = `-- name: CountProducts :one
 SELECT count(*) FROM products
 WHERE (deleted_at IS NOT NULL) = +CAST(?1 AS BOOLEAN)
@@ -164,47 +176,6 @@ SELECT id, created_at, name, search_name, barcode, cost_cents, formula, image_ha
 // Also the deleted ones, but not the examples, which are only in this PC.
 func (q *Queries) ListAllProducts(ctx context.Context) ([]Product, error) {
 	rows, err := q.db.QueryContext(ctx, listAllProducts)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []Product
-	for rows.Next() {
-		var i Product
-		if err := rows.Scan(
-			&i.ID,
-			&i.CreatedAt,
-			&i.Name,
-			&i.SearchName,
-			&i.Barcode,
-			&i.CostCents,
-			&i.Formula,
-			&i.ImageHash,
-			&i.Quantity,
-			&i.DeletedAt,
-			&i.IsExample,
-			&i.CreatedIn,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listCurrentProducts = `-- name: ListCurrentProducts :many
-SELECT id, created_at, name, search_name, barcode, cost_cents, formula, image_hash, quantity, deleted_at, is_example, created_in FROM products WHERE deleted_at IS NULL ORDER BY search_name, id
-`
-
-// Those that exist, also the examples, by name.
-func (q *Queries) ListCurrentProducts(ctx context.Context) ([]Product, error) {
-	rows, err := q.db.QueryContext(ctx, listCurrentProducts)
 	if err != nil {
 		return nil, err
 	}
@@ -496,6 +467,56 @@ func (q *Queries) ListProducts(ctx context.Context, arg ListProductsParams) ([]P
 		arg.PageSize,
 		arg.Skip,
 	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Product
+	for rows.Next() {
+		var i Product
+		if err := rows.Scan(
+			&i.ID,
+			&i.CreatedAt,
+			&i.Name,
+			&i.SearchName,
+			&i.Barcode,
+			&i.CostCents,
+			&i.Formula,
+			&i.ImageHash,
+			&i.Quantity,
+			&i.DeletedAt,
+			&i.IsExample,
+			&i.CreatedIn,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listProductsAfter = `-- name: ListProductsAfter :many
+SELECT id, created_at, name, search_name, barcode, cost_cents, formula, image_hash, quantity, deleted_at, is_example, created_in FROM products
+WHERE deleted_at IS NULL AND (search_name, id) > (?1, ?2)
+ORDER BY search_name, id
+LIMIT ?3
+`
+
+type ListProductsAfterParams struct {
+	AfterName string
+	AfterID   string
+	BatchSize int64
+}
+
+// The next ones of those that exist, also the examples, by name.
+func (q *Queries) ListProductsAfter(ctx context.Context, arg ListProductsAfterParams) ([]Product, error) {
+	rows, err := q.db.QueryContext(ctx, listProductsAfter, arg.AfterName, arg.AfterID, arg.BatchSize)
 	if err != nil {
 		return nil, err
 	}

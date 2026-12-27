@@ -12,21 +12,12 @@ import (
 
 	"pos/internal/payments"
 	"pos/internal/sales"
-	"pos/internal/xlsx"
 )
 
-func readRows(t *testing.T, file []byte, sheet string) []string {
-	t.Helper()
-	read, err := xlsx.Open(file)
-	if err != nil {
-		t.Fatal(err)
-	}
-	rows, err := read.Rows(sheet)
-	if err != nil {
-		t.Fatal(err)
-	}
+func (s shop) readRows(file []byte, sheet string) []string {
+	s.Helper()
 	var list []string
-	for _, row := range rows {
+	for _, row := range s.readSheet(file, sheet) {
 		text := ""
 		for i, value := range row.Values {
 			if i > 0 {
@@ -64,7 +55,7 @@ func TestTheSalesThatWereCancelledAreApart(t *testing.T) {
 
 	today := time.Now().Format(time.DateOnly)
 	var file bytes.Buffer
-	if err := WriteSales(t.Context(), s.db, Period{today, today}, &file); err != nil {
+	if _, err := WriteSales(t.Context(), s.db, Period{today, today}, Split{}, &file); err != nil {
 		t.Fatal(err)
 	}
 	withoutTime := func(rows []string) []string {
@@ -82,22 +73,22 @@ func TestTheSalesThatWereCancelledAreApart(t *testing.T) {
 		}
 		return rows
 	}
-	if got, want := withoutTime(readRows(t, file.Bytes(), "Ventas")), []string{
+	if got, want := withoutTime(s.readRows(file.Bytes(), "Ventas")), []string{
 		"Fecha|Hora|Ticket|Cobrado|Efectivo|Transferencia|Descuento por redondeo", "A-0001|3000|3000|0|1",
 	}; !slices.Equal(got, want) {
 		t.Errorf("sales = %q, want %q", got, want)
 	}
-	if got, want := withoutTime(readRows(t, file.Bytes(), "Detalle")), []string{
+	if got, want := withoutTime(s.readRows(file.Bytes(), "Detalle")), []string{
 		"Fecha|Hora|Ticket|Código de barras|Producto|Cantidad|Precio por unidad|Subtotal", "A-0001|0012|Agua|2|1500.50|3001",
 	}; !slices.Equal(got, want) {
 		t.Errorf("detail = %q, want %q", got, want)
 	}
-	if got := readRows(t, file.Bytes(), "Anuladas"); len(got) != 2 {
+	if got := s.readRows(file.Bytes(), "Anuladas"); len(got) != 2 {
 		t.Errorf("cancelled = %q, want one", got)
 	}
 
 	for _, period := range []Period{{"2026-12-25", "2026-12-24"}, {"", today}, {"25/12/2026", today}} {
-		if err := WriteSales(t.Context(), s.db, period, &file); !errors.Is(err, ErrInvalid) {
+		if _, err := WriteSales(t.Context(), s.db, period, Split{}, &file); !errors.Is(err, ErrInvalid) {
 			t.Errorf("%v: err = %v, want %v", period, err, ErrInvalid)
 		}
 	}
@@ -106,7 +97,7 @@ func TestTheSalesThatWereCancelledAreApart(t *testing.T) {
 func TestTheVariablesAreInTheirSheet(t *testing.T) {
 	s := newShop(t)
 	s.add("Agua", "", "COMBO")
-	got := readRows(t, s.export(), variablesSheet)
+	got := s.readRows(s.export(), variablesSheet)
 	for _, want := range []string{"COMBO|10% + 5% + 100|0.155|100||1", "ENVÍO|200 + 50||250||0", "IVA|21%|0.21||Sí|0", "OFERTA|-10%|-0.1|||0"} {
 		if !slices.Contains(got, want) {
 			t.Errorf("%q is not in %q", want, got)

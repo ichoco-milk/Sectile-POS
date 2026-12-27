@@ -7,6 +7,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"hash"
+	"iter"
+	"maps"
 	"math/big"
 	"regexp"
 	"slices"
@@ -67,8 +70,11 @@ type Plan struct {
 	Chosen  Columns
 	// IsExported tells whether the POS made the file, so it is known which cells the user changed.
 	IsExported bool
-	// Rows are those that do something, or that have a problem.
+	// Rows are those that do something, or that have a problem, but at most RowLimit of each kind. Those with a warning come
+	// first when they do not all fit.
 	Rows []Row
+	// Counts has how many there are of each kind.
+	Counts map[Kind]int
 	// SameCount is how many products stay as they are.
 	SameCount int
 	// SameNameCount is how many rows wait for SameNames, or had to.
@@ -80,6 +86,9 @@ type Plan struct {
 	// Digest changes if anything of what the user sees here does.
 	Digest string
 }
+
+// RowLimit is how many rows of each kind a plan has, so that a long file is not in memory.
+const RowLimit = 200
 
 type Kind string
 
@@ -94,6 +103,8 @@ const (
 
 // Row is what the import does with one of the file.
 type Row struct {
+	// File is the place of its file among those that were chosen.
+	File int
 	// Number is the one that Excel shows.
 	Number int
 	Kind   Kind
@@ -125,8 +136,8 @@ type Problem struct {
 	Text string
 	// FormulaCode is only for ProblemFormula.
 	FormulaCode formula.ErrorCode
-	// Row is the other one, for ProblemRepeated.
-	Row int
+	// File and Row are those of the other one, for ProblemRepeated.
+	File, Row int
 }
 
 type ProblemCode string
@@ -172,41 +183,100 @@ const (
 	WarningChangedMeanwhile WarningCode = "changed_meanwhile"
 )
 
-// source is the file, already read.
+// MaxImportRows is how many rows can be imported together. More of them would leave the shop waiting for minutes.
+const MaxImportRows = 200_000
+
+// source is what the user chose, already looked at. The rows are read again each time that they are needed.
 type source struct {
-	file    *xlsx.File
-	sheet   string
-	table   table
+	parts []sourcePart
+	// columns are the same in all the parts.
 	columns Columns
 }
 
-func readSource(content []byte, choices Choices) (source, error) {
+type sourcePart struct {
+	name  string
+	file  *xlsx.File
+	sheet string
+	table table
+}
+
+func readSource(files []Part, choices Choices) (source, error) {
 	if err := choices.check(); err != nil {
 		return source{}, err
 	}
-	file, err := xlsx.Open(content)
-	if err != nil {
-		return source{}, err
-	}
-	read := source{file: file, sheet: choices.Sheet}
-	if read.sheet == "" {
-		if read.sheet, err = chooseSheet(file); err != nil {
-			return source{}, err
+	var read source
+	left := MaxImportRows
+	for i, file := range files {
+		part, err := readPart(file, choices.Sheet, i == 0, left)
+		if err != nil {
+			return source{}, fmt.Errorf("%s: %w", file.Name, err)
 		}
-	} else if !slices.Contains(file.Sheets(), read.sheet) {
-		return source{}, fmt.Errorf("%w: there is no sheet %q", ErrInvalid, read.sheet)
+		left -= part.table.rowCount
+		if i > 0 && len(part.table.chosen) < 2 && !part.table.hasTitlesOf(read.parts[0].table) {
+			// It was cut out of a longer list, so what looks like its titles is a product.
+			part.table.titlesAt = 0
+		}
+		read.parts = append(read.parts, part)
+		first := read.parts[0].table
+		isOther := part.table.titlesAt > 0 && !maps.Equal(part.table.chosen, first.chosen)
+		if isOther || (part.table.exportedColumn >= 0) != (first.exportedColumn >= 0) {
+			return source{}, fmt.Errorf("%s: %w", file.Name, ErrPartsDiffer)
+		}
 	}
-	rows, err := file.Rows(read.sheet)
-	if err != nil {
-		return source{}, err
+	if len(read.parts) == 0 {
+		return source{}, fmt.Errorf("%w: there are no files", ErrInvalid)
 	}
-	read.table = newTable(rows)
-	read.columns = read.table.chosen
+	read.columns = read.parts[0].table.chosen
 	if choices.Columns != nil {
 		read.columns = choices.Columns
 	}
 	return read, nil
 }
+
+// readPart uses the sheet that the user chose, which the first file must have.
+func readPart(from Part, sheet string, isFirst bool, maxRows int) (sourcePart, error) {
+	file, err := xlsx.Open(from.Content, from.Size)
+	if err != nil {
+		return sourcePart{}, err
+	}
+	part := sourcePart{name: from.Name, file: file, sheet: sheet}
+	if hasSheet := slices.Contains(file.Sheets(), sheet); sheet == "" || !hasSheet && !isFirst {
+		if part.sheet, err = chooseSheet(file); err != nil {
+			return sourcePart{}, err
+		}
+	} else if !hasSheet {
+		return sourcePart{}, fmt.Errorf("%w: there is no sheet %q", ErrInvalid, sheet)
+	}
+	part.table, err = readTable(file.Rows(part.sheet), maxRows)
+	return part, err
+}
+
+// rows reads those with the products, one by one, each with the place where it is.
+func (s source) rows() iter.Seq2[place, error] {
+	return func(yield func(place, error) bool) {
+		for i, part := range s.parts {
+			for row, err := range part.file.Rows(part.sheet) {
+				if err == nil && row.Number <= part.table.titlesAt {
+					continue
+				}
+				if !yield(place{i, row}, err) {
+					return
+				}
+			}
+		}
+	}
+}
+
+// place is a row of one of the files.
+type place struct {
+	file int
+	row  xlsx.Row
+}
+
+// rowID names a row among those of all the files.
+type rowID struct{ file, number int }
+
+func (p place) id() rowID { return rowID{p.file, p.row.Number} }
 
 // planner decides what to do with each row. It only reads.
 type planner struct {
@@ -222,31 +292,39 @@ type planner struct {
 	byShortBarcode map[string][]products.Product
 	byName         map[string][]products.Product
 	// usedIn and barcodeIn are the rows that already have a product, or a barcode.
-	usedIn    map[string]int
-	barcodeIn map[string]int
+	usedIn    map[string]rowID
+	barcodeIn map[string]rowID
 	plan      Plan
+	kept      map[Kind]*keptRows
+	digest    hash.Hash
 }
 
-func newPlan(ctx context.Context, queries *store.Queries, read source, choices Choices) (Plan, error) {
-	list, err := products.ListAll(ctx, queries)
-	if err != nil {
-		return Plan{}, err
-	}
+// keptRows are those that the user sees of a kind.
+type keptRows struct{ withWarnings, others []Row }
+
+// newPlan calls use with each row that does something, if it is not nil. What use does to the database has to be only that.
+func newPlan(ctx context.Context, queries *store.Queries, read source, choices Choices, use func(Row) error) (Plan, error) {
 	set, err := variables.Load(ctx, queries)
 	if err != nil {
 		return Plan{}, err
 	}
+	first := read.parts[0]
 	p := &planner{
 		source: read, choices: choices, set: set, queries: queries,
-		byID: make(map[string]products.Product, len(list)), byBarcode: make(map[string][]products.Product, len(list)),
-		byShortBarcode: make(map[string][]products.Product, len(list)), byName: make(map[string][]products.Product, len(list)),
-		usedIn: make(map[string]int), barcodeIn: make(map[string]int),
+		byID: make(map[string]products.Product), byBarcode: make(map[string][]products.Product),
+		byShortBarcode: make(map[string][]products.Product), byName: make(map[string][]products.Product),
+		usedIn: make(map[string]rowID), barcodeIn: make(map[string]rowID),
+		kept: make(map[Kind]*keptRows), digest: sha256.New(),
 		plan: Plan{
-			Sheets: read.file.Sheets(), Sheet: read.sheet, Columns: read.table.columns, Chosen: read.columns, IsExported: read.table.exportedColumn >= 0,
+			Sheets: first.file.Sheets(), Sheet: first.sheet, Columns: first.table.columns, Chosen: read.columns,
+			IsExported: first.table.exportedColumn >= 0, Counts: make(map[Kind]int),
 		},
 	}
 	p.names, _ = newNames(set)
-	for _, product := range list {
+	for product, err := range products.All(ctx, queries) {
+		if err != nil {
+			return Plan{}, err
+		}
 		p.byID[product.ID] = product
 		if product.Barcode != "" {
 			p.byBarcode[product.Barcode] = append(p.byBarcode[product.Barcode], product)
@@ -259,45 +337,70 @@ func newPlan(ctx context.Context, queries *store.Queries, read source, choices C
 	if p.plan.ChangedVariables, err = p.changedVariables(); err != nil {
 		return Plan{}, err
 	}
-	previous := p.readExported()
-	for i, row := range read.table.rows {
-		if err := p.addRow(ctx, row, previous[i]); err != nil {
+	owners, err := p.findOwners()
+	if err != nil {
+		return Plan{}, err
+	}
+	for at, err := range read.rows() {
+		if err != nil {
+			return Plan{}, err
+		}
+		previous := p.readExported(at)
+		if previous != nil && owners[previous.ID].rowID != at.id() {
+			previous = nil
+		}
+		if err := p.addRow(ctx, at, previous, use); err != nil {
 			return Plan{}, err
 		}
 	}
-	p.plan.Digest, err = p.plan.digest()
-	return p.plan, err
+	for _, rows := range p.kept {
+		p.plan.Rows = append(p.plan.Rows, rows.withWarnings...)
+		p.plan.Rows = append(p.plan.Rows, rows.others[:min(len(rows.others), RowLimit-len(rows.withWarnings))]...)
+	}
+	slices.SortFunc(p.plan.Rows, func(a, b Row) int { return cmp.Or(a.File-b.File, a.Number-b.Number) })
+	p.plan.Digest = fmt.Sprintf("%x", p.digest.Sum(nil))
+	return p.plan, nil
 }
 
-// readExported returns what each row had when the file was made, or nil. If somebody copied a row to make another one, only that
-// of the product keeps it.
-func (p *planner) readExported() []*exported {
-	list := make([]*exported, len(p.table.rows))
-	if p.table.exportedColumn < 0 {
-		return list
+// readExported returns what a row had when the file was made, or nil.
+func (p *planner) readExported(at place) *exported {
+	column := p.parts[at.file].table.exportedColumn
+	if column < 0 {
+		return nil
 	}
-	owner := make(map[string]int)
-	for i, row := range p.table.rows {
-		var read exported
-		if json.Unmarshal([]byte(row.Column(p.table.exportedColumn).Text), &read) != nil || read.ID == "" {
+	var read exported
+	if json.Unmarshal([]byte(at.row.Column(column).Text), &read) != nil || read.ID == "" {
+		return nil
+	}
+	return &read
+}
+
+type owner struct {
+	rowID
+	isAsExported bool
+}
+
+// findOwners returns the row of each product that was exported. If somebody copied a row to make another one, only that of the
+// product counts.
+func (p *planner) findOwners() (map[string]owner, error) {
+	owners := make(map[string]owner)
+	if p.parts[0].table.exportedColumn < 0 {
+		return owners, nil
+	}
+	for at, err := range p.rows() {
+		if err != nil {
+			return nil, err
+		}
+		read := p.readExported(at)
+		if read == nil {
 			continue
 		}
-		list[i] = &read
-		first, isRepeated := owner[read.ID]
-		if !isRepeated {
-			owner[read.ID] = i
-			continue
-		}
-		if p.isAsExported(row, read) && !p.isAsExported(p.table.rows[first], read) {
-			first, owner[read.ID] = i, i
-		}
-		for other := range i + 1 {
-			if list[other] != nil && list[other].ID == read.ID && other != first {
-				list[other] = nil
-			}
+		found := owner{at.id(), p.isAsExported(at.row, *read)}
+		if first, isRepeated := owners[read.ID]; !isRepeated || found.isAsExported && !first.isAsExported {
+			owners[read.ID] = found
 		}
 	}
-	return list
+	return owners, nil
 }
 
 func (p *planner) isAsExported(row xlsx.Row, previous exported) bool {
@@ -319,7 +422,8 @@ func (p *planner) cell(row xlsx.Row, field Field) xlsx.Value {
 }
 
 // addRow returns an error only if the database cannot be read.
-func (p *planner) addRow(ctx context.Context, row xlsx.Row, previous *exported) error {
+func (p *planner) addRow(ctx context.Context, at place, previous *exported, use func(Row) error) error {
+	row := at.row
 	isEmpty := true
 	for _, field := range Fields {
 		isEmpty = isEmpty && p.cell(row, field) == (xlsx.Value{})
@@ -327,7 +431,7 @@ func (p *planner) addRow(ctx context.Context, row xlsx.Row, previous *exported) 
 	if isEmpty {
 		return nil
 	}
-	planned := Row{Number: row.Number, After: State{Name: readName(p.cell(row, FieldName))}}
+	planned := Row{File: at.file, Number: row.Number, After: State{Name: readName(p.cell(row, FieldName))}}
 	err := p.decide(ctx, row, previous, &planned)
 	var problem *Problem
 	switch {
@@ -339,8 +443,27 @@ func (p *planner) addRow(ctx context.Context, row xlsx.Row, previous *exported) 
 		p.plan.SameCount++
 		return nil
 	}
-	p.plan.Rows = append(p.plan.Rows, planned)
-	return nil
+	p.plan.Counts[planned.Kind]++
+	kept := p.kept[planned.Kind]
+	if kept == nil {
+		kept = &keptRows{}
+		p.kept[planned.Kind] = kept
+	}
+	if list := &kept.others; len(planned.Warnings) > 0 {
+		list = &kept.withWarnings
+		if len(*list) < RowLimit {
+			*list = append(*list, planned)
+		}
+	} else if len(*list) < RowLimit {
+		*list = append(*list, planned)
+	}
+	if err := p.sumUp(planned); err != nil {
+		return err
+	}
+	if use == nil || planned.Kind != KindNew && planned.Kind != KindChanged {
+		return nil
+	}
+	return use(planned)
 }
 
 // decide leaves the row without a kind if there is nothing to do.
@@ -387,9 +510,9 @@ func (p *planner) decide(ctx context.Context, row xlsx.Row, previous *exported, 
 		return p.create(row, barcode, planned)
 	}
 	if other, isUsed := p.usedIn[current.ID]; isUsed {
-		return &Problem{Code: ProblemRepeated, Text: current.Name, Row: other}
+		return &Problem{Code: ProblemRepeated, Text: current.Name, File: other.file, Row: other.number}
 	}
-	p.usedIn[current.ID] = row.Number
+	p.usedIn[current.ID] = rowID{planned.File, row.Number}
 	return p.update(row, barcode, *current, previous, planned)
 }
 
@@ -468,7 +591,7 @@ func (p *planner) create(row xlsx.Row, barcode string, planned *Row) error {
 	if err := checkName(after.Name); err != nil {
 		return err
 	}
-	if err := p.takeBarcode(barcode, "", row.Number); err != nil {
+	if err := p.takeBarcode(barcode, "", rowID{planned.File, row.Number}); err != nil {
 		return err
 	}
 	after.Barcode = barcode
@@ -520,7 +643,7 @@ func (p *planner) update(row xlsx.Row, barcode string, current products.Product,
 		}
 	}
 	if p.has(FieldBarcode) && (previous != nil && barcode != previous.Barcode || previous == nil && barcode != "") && barcode != current.Barcode {
-		if err := p.takeBarcode(barcode, current.ID, row.Number); err != nil {
+		if err := p.takeBarcode(barcode, current.ID, rowID{planned.File, row.Number}); err != nil {
 			return err
 		}
 		after.Barcode, planned.details.Barcode = barcode, &barcode
@@ -739,7 +862,7 @@ func (p *planner) updateQuantity(row xlsx.Row, current products.Product, previou
 }
 
 // takeBarcode checks that no other product has the barcode, neither in the POS nor in the file.
-func (p *planner) takeBarcode(barcode, productID string, row int) error {
+func (p *planner) takeBarcode(barcode, productID string, row rowID) error {
 	if barcode == "" {
 		return nil
 	}
@@ -749,7 +872,7 @@ func (p *planner) takeBarcode(barcode, productID string, row int) error {
 		}
 	}
 	if other, isUsed := p.barcodeIn[barcode]; isUsed {
-		return &Problem{Code: ProblemRepeated, Text: barcode, Row: other}
+		return &Problem{Code: ProblemRepeated, Text: barcode, File: other.file, Row: other.number}
 	}
 	p.barcodeIn[barcode] = row
 	return nil
@@ -874,15 +997,27 @@ func readQuantity(value xlsx.Value) (*int64, error) {
 
 // changedVariables compares the sheet of the variables with what they are now.
 func (p *planner) changedVariables() ([]string, error) {
-	if p.table.exportedColumn < 0 || !slices.Contains(p.file.Sheets(), variablesSheet) {
-		return nil, nil
-	}
-	rows, err := p.file.Rows(variablesSheet)
-	if err != nil {
-		return nil, err
-	}
 	var changed []string
-	for _, row := range rows {
+	for _, part := range p.parts {
+		if part.table.exportedColumn < 0 || !slices.Contains(part.file.Sheets(), variablesSheet) {
+			continue
+		}
+		names, err := p.changedVariablesIn(part.file)
+		if err != nil {
+			return nil, err
+		}
+		changed = append(changed, names...)
+	}
+	slices.Sort(changed)
+	return slices.Compact(changed), nil
+}
+
+func (p *planner) changedVariablesIn(file *xlsx.File) ([]string, error) {
+	var changed []string
+	for row, err := range file.Rows(variablesSheet) {
+		if err != nil {
+			return nil, err
+		}
 		current := p.names[strings.ToUpper(nameInExcel(row.Column(variableAt).Text))]
 		if current == nil {
 			continue
@@ -904,28 +1039,24 @@ func (p *planner) changedVariables() ([]string, error) {
 
 func equal(a, b *int64) bool { return a == b || a != nil && b != nil && *a == *b }
 
-// digest has what the import does, and what it replaces. The units that there are do not count, because each sale changes them.
-func (p Plan) digest() (string, error) {
-	type decision struct {
-		Number    int
-		Kind      Kind
-		ProductID string
-		Details   products.Details
-		Before    *State
-		Price     *int64
+// sumUp adds a row to the digest: what the import does, and what it replaces. The units that there are do not count, because each
+// sale changes them.
+func (p *planner) sumUp(row Row) error {
+	decision := struct {
+		File, Number int
+		Kind         Kind
+		ProductID    string
+		Details      products.Details
+		Before       *State
+		Price        *int64
+	}{row.File, row.Number, row.Kind, row.productID, row.details, nil, row.After.PriceCents}
+	if row.Before != nil {
+		before := *row.Before
+		before.Quantity = 0
+		decision.Before = &before
 	}
-	decisions := make([]decision, len(p.Rows))
-	for i, row := range p.Rows {
-		decisions[i] = decision{row.Number, row.Kind, row.productID, row.details, nil, row.After.PriceCents}
-		if row.Before != nil {
-			before := *row.Before
-			before.Quantity = 0
-			decisions[i].Before = &before
-		}
+	if err := json.NewEncoder(p.digest).Encode(decision); err != nil {
+		return fmt.Errorf("sum up the import: %w", err)
 	}
-	text, err := json.Marshal(decisions)
-	if err != nil {
-		return "", fmt.Errorf("sum up the import: %w", err)
-	}
-	return fmt.Sprintf("%x", sha256.Sum256(text)), nil
+	return nil
 }

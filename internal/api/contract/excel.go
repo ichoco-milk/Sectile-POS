@@ -1,9 +1,20 @@
 package contract
 
-// ExcelInput is a file of Excel with products, and what the user says about it.
+// ExcelUpload is a file that the user chose to import. The backend keeps it until it is deleted, or the app is closed.
+type ExcelUpload struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
+// ExcelUploadResponse has one for each file of Excel, because a .zip may have several.
+type ExcelUploadResponse struct {
+	Files []ExcelUpload `json:"files"`
+}
+
+// ExcelInput is one file of Excel with products, or the parts of a long list, and what the user says about them.
 type ExcelInput struct {
-	// File is the .xlsx in base64.
-	File []byte `json:"file" tstype:"string"`
+	// Files are the IDs of the uploads. They are read as if they were one after the other.
+	Files []string `json:"files"`
 	// Sheet is empty to use the one that looks like a list of products.
 	Sheet string `json:"sheet"`
 	// Columns says where each detail is. It is null to go by the titles.
@@ -44,7 +55,7 @@ type ExcelPreview struct {
 	Chosen map[ExcelField]int `json:"chosen" tstype:"{ [field in ExcelField]?: number }"`
 	// IsExported tells whether the POS made the file. Then only the cells that the user changed count.
 	IsExported bool `json:"isExported"`
-	// Rows are at most ExcelRowLimit of each kind, first those with warnings. The counts have them all.
+	// Rows are at most 200 of each kind. If there are more, those with warnings are there first. The counts have them all.
 	Rows          []ExcelRow `json:"rows"`
 	NewCount      int        `json:"newCount"`
 	ChangedCount  int        `json:"changedCount"`
@@ -62,9 +73,6 @@ type ExcelPreview struct {
 	Digest string `json:"digest"`
 }
 
-// ExcelRowLimit is how many rows of each kind a preview has.
-const ExcelRowLimit = 200
-
 // ExcelColumn is a column of the sheet, for the user to say what it has.
 type ExcelColumn struct {
 	Index int `json:"index"`
@@ -78,6 +86,8 @@ type ExcelColumn struct {
 
 // ExcelRow is what the import does with a row.
 type ExcelRow struct {
+	// File is the place of its file in those of the input.
+	File int `json:"file"`
 	// Number is the one that Excel shows.
 	Number int          `json:"number"`
 	Kind   ExcelRowKind `json:"kind"`
@@ -118,8 +128,9 @@ type ExcelProblem struct {
 	Text string `json:"text"`
 	// FormulaCode is only for "formula".
 	FormulaCode *FormulaErrorCode `json:"formulaCode" tstype:"FormulaErrorCode | null,required"`
-	// Row is the other one, for "repeated".
-	Row int `json:"row"`
+	// File and Row are those of the other one, for "repeated".
+	File int `json:"file"`
+	Row  int `json:"row"`
 }
 
 type ExcelProblemCode string
@@ -168,7 +179,7 @@ const (
 	ExcelWarningCodeChangedMeanwhile ExcelWarningCode = "changed_meanwhile"
 )
 
-// ExcelImportInput imports what an ExcelPreview says. The file and the answers are the same.
+// ExcelImportInput imports what an ExcelPreview says. The files and the answers are the same.
 type ExcelImportInput struct {
 	ExcelInput `tstype:",extends"`
 	Digest     string `json:"digest"`

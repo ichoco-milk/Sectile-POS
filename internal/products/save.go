@@ -23,8 +23,12 @@ import (
 // Create adds a product, with an image unless it is nil, and returns its ID.
 func Create(ctx context.Context, db *sql.DB, details Details, image *Image) (string, error) {
 	var id string
-	err := events.InTransaction(ctx, db, func(queries *store.Queries) (err error) {
-		id, err = CreateIn(ctx, queries, details, image)
+	err := events.InTransaction(ctx, db, func(queries *store.Queries) error {
+		batch, err := NewBatch(ctx, queries, 1)
+		if err != nil {
+			return err
+		}
+		id, err = batch.create(ctx, details, image)
 		return err
 	})
 	if err != nil {
@@ -33,23 +37,58 @@ func Create(ctx context.Context, db *sql.DB, details Details, image *Image) (str
 	return id, nil
 }
 
-// CreateIn is Create as a part of an operation with several products, in its transaction.
-func CreateIn(ctx context.Context, queries *store.Queries, details Details, image *Image) (string, error) {
-	// Without a price it is wrong, as if the user had left it empty.
-	details.Price = cmp.Or(details.Price, &Price{})
+// Batch saves several products in one transaction. It reads only once what is the same for all of them.
+type Batch struct {
+	queries *store.Queries
+	set     variables.Set
+	// createdAt is the date of the next new one.
+	createdAt int64
+}
+
+// NewBatch is for creating that many products. They go in the inventory in the order in which they are created, before those that
+// there were. The variables cannot change meanwhile.
+func NewBatch(ctx context.Context, queries *store.Queries, creations int) (*Batch, error) {
+	set, err := variables.Load(ctx, queries)
+	if err != nil {
+		return nil, err
+	}
 	createdAt, err := nextCreation(ctx, queries)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
+	return &Batch{queries, set, createdAt + int64(max(creations, 1)) - 1}, nil
+}
+
+// Create is like the function Create.
+func (b *Batch) Create(ctx context.Context, details Details) error {
+	_, err := b.create(ctx, details, nil)
+	return err
+}
+
+// Update is like the function Update, on what there is now.
+func (b *Batch) Update(ctx context.Context, id string, details Details) error {
+	return b.update(ctx, id, "", details, nil)
+}
+
+func (b *Batch) create(ctx context.Context, details Details, image *Image) (string, error) {
+	// Without a price it is wrong, as if the user had left it empty.
+	details.Price = cmp.Or(details.Price, &Price{})
 	id := uuid.NewString()
-	return id, saveNew(ctx, queries, store.Product{ID: id, CreatedAt: createdAt}, details, image)
+	createdAt := b.createdAt
+	b.createdAt--
+	return id, saveNew(ctx, b.queries, b.set, store.Product{ID: id, CreatedAt: createdAt}, details, image)
 }
 
 // Update changes a product. The revision is that of GetToChange, of when the user began. It is empty to
 // change what there is now. A nil image leaves the current one.
 func Update(ctx context.Context, db *sql.DB, id, revision string, details Details, image *Image) error {
 	err := events.InTransaction(ctx, db, func(queries *store.Queries) error {
-		return UpdateIn(ctx, queries, id, revision, details, image)
+		set, err := variables.Load(ctx, queries)
+		if err != nil {
+			return err
+		}
+		batch := Batch{queries: queries, set: set}
+		return batch.update(ctx, id, revision, details, image)
 	})
 	if err != nil {
 		return fmt.Errorf("update product %s: %w", id, err)
@@ -57,14 +96,14 @@ func Update(ctx context.Context, db *sql.DB, id, revision string, details Detail
 	return nil
 }
 
-// UpdateIn is Update as a part of an operation with several products, in its transaction.
-func UpdateIn(ctx context.Context, queries *store.Queries, id, revision string, details Details, image *Image) error {
+func (b *Batch) update(ctx context.Context, id, revision string, details Details, image *Image) error {
+	queries := b.queries
 	current, err := findProduct(ctx, queries, id)
 	if err != nil {
 		return err
 	}
 	if current.IsExample {
-		return saveNew(ctx, queries, current, details, image)
+		return saveNew(ctx, queries, b.set, current, details, image)
 	}
 	seen, err := readRevision(ctx, queries, current.ID)
 	if revision != "" {
@@ -73,7 +112,7 @@ func UpdateIn(ctx context.Context, queries *store.Queries, id, revision string, 
 	if err != nil {
 		return err
 	}
-	return save(ctx, queries, current, false, seen, details, image)
+	return save(ctx, queries, b.set, current, false, seen, details, image)
 }
 
 // Delete takes a product out of the inventory, from where it can be restored. Deleting one
@@ -131,24 +170,23 @@ func nextCreation(ctx context.Context, queries *store.Queries) (int64, error) {
 }
 
 // saveNew records a product that has no events yet, which is what an example is too.
-func saveNew(ctx context.Context, queries *store.Queries, current store.Product, details Details, image *Image) error {
+func saveNew(
+	ctx context.Context, queries *store.Queries, set variables.Set, current store.Product, details Details, image *Image,
+) error {
 	// Nobody saw another version. But a sale may already have had this example, with others.
 	seen, err := readRevision(ctx, queries, current.ID)
 	if err != nil {
 		return err
 	}
-	return save(ctx, queries, current, true, seen, details, image)
+	return save(ctx, queries, set, current, true, seen, details, image)
 }
 
 // save checks what the user wants, and records only what is different from the current
 // product. A new one is recorded whole.
 func save(
-	ctx context.Context, queries *store.Queries, current store.Product, isNew bool, seen revision, details Details, image *Image,
+	ctx context.Context, queries *store.Queries, set variables.Set, current store.Product, isNew bool, seen revision,
+	details Details, image *Image,
 ) error {
-	set, err := variables.Load(ctx, queries)
-	if err != nil {
-		return err
-	}
 	wanted, err := details.row(set, current)
 	if err != nil {
 		return err

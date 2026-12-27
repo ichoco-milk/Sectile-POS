@@ -7,6 +7,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"iter"
 	"net/http"
 	"slices"
 
@@ -147,23 +148,47 @@ func list(ctx context.Context, db *sql.DB, isDeleted bool, search string, reques
 	return Page{Products: products, Number: number, Count: count}, nil
 }
 
-// ListAll returns every product by name, also the examples, for an operation about all of them.
-func ListAll(ctx context.Context, queries *store.Queries) ([]Product, error) {
-	rows, err := queries.ListCurrentProducts(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("list all the products: %w", err)
-	}
-	set, err := variables.Load(ctx, queries)
-	if err != nil {
-		return nil, err
-	}
-	products := make([]Product, len(rows))
-	for i, row := range rows {
-		if products[i], err = newProduct(row, set); err != nil {
-			return nil, err
+// batchSize is how many products are in memory while going through all of them.
+const batchSize = 8192
+
+// All goes through every product by name, also the examples, for an operation about all of them. It reads them in batches, so it
+// needs a transaction for them to be as they were at one moment. After an error there are no more.
+func All(ctx context.Context, queries *store.Queries) iter.Seq2[Product, error] {
+	return func(yield func(Product, error) bool) {
+		set, err := variables.Load(ctx, queries)
+		if err != nil {
+			yield(Product{}, err)
+			return
+		}
+		next := store.ListProductsAfterParams{BatchSize: batchSize}
+		for {
+			rows, err := queries.ListProductsAfter(ctx, next)
+			if err != nil {
+				yield(Product{}, fmt.Errorf("list the products after %q: %w", next.AfterName, err))
+				return
+			}
+			for _, row := range rows {
+				product, err := newProduct(row, set)
+				if !yield(product, err) || err != nil {
+					return
+				}
+			}
+			if len(rows) < batchSize {
+				return
+			}
+			last := rows[len(rows)-1]
+			next.AfterName, next.AfterID = last.SearchName, last.ID
 		}
 	}
-	return products, nil
+}
+
+// Count returns how many All goes through.
+func Count(ctx context.Context, queries *store.Queries) (int, error) {
+	count, err := queries.CountCurrentProducts(ctx)
+	if err != nil {
+		return 0, fmt.Errorf("count the products: %w", err)
+	}
+	return int(count), nil
 }
 
 // CurrentID returns the ID that a product has now, which is another one if it was joined. It returns ErrNotFound if it is not in

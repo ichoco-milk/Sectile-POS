@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
 import type { Product, ProductsResponse } from '../src/contract'
@@ -11,7 +12,7 @@ const YERBA = '7790387000016'
  */
 const LIST = resolve(import.meta.dirname, 'fixtures', 'lista.xlsx')
 
-const chooseFile = (page: Page, file: string) => page.locator('input[type=file]').setInputFiles(file)
+const chooseFile = (page: Page, file: string | string[]) => page.locator('input[type=file]').setInputFiles(file)
 const row = (page: Page, text: string) => page.getByRole('listitem').filter({ hasText: text })
 
 /** Clicks what exports, and returns the file and its name. */
@@ -139,4 +140,108 @@ test('exports the sales of some days', async ({ page }) => {
   const { name } = await download(page, () => dialog.getByRole('button', { name: 'Exportar' }).click())
   expect(name).toBe('ventas 2026-02-10 a 2026-02-20.xlsx')
   await expect(dialog).toBeHidden()
+})
+
+test('exports the products in parts, and reads them together', async ({ page, request }) => {
+  for (let i = 0; i < 101; i++) await createProduct(request, `Producto ${String(i).padStart(3, '0')}`, { formula: '900' })
+  await page.goto('/#/inventory/excel')
+  await page.getByText('Dividir por filas', { exact: true }).click()
+  const rows = page.getByLabel('Filas por archivo, como máximo')
+  await rows.fill('50')
+  await page.keyboard.press('Enter')
+  await expect(rows).toHaveAccessibleDescription('Tiene que ser un número entre 100 y 1.048.575')
+  await rows.fill('100')
+  const { path, name } = await download(page, () => page.keyboard.press('Enter'))
+  expect(name).toMatch(/^productos \d{4}-\d\d-\d\d\.zip$/)
+  await expect(page.getByRole('status')).toContainText('Adentro están las partes')
+
+  await chooseFile(page, path)
+  await expect(page.getByRole('heading', { name: '2 archivos' })).toBeVisible()
+  await expect(page.getByText('No hay nada para importar: 101 quedan igual.')).toBeVisible()
+})
+
+test('imports several files at once, and says of which one each row is', async ({ page }) => {
+  const buffer = await readFile(LIST)
+  await page.goto('/#/inventory/excel')
+  // They go in the order of their names.
+  await page.locator('input[type=file]').setInputFiles(['lista 10.xlsx', 'lista 2.xlsx'].map((name) => ({ name, mimeType: '', buffer })))
+  await expect(page.getByText('lista 2.xlsx, lista 10.xlsx')).toBeVisible()
+  const repeated = row(page, 'Es el mismo que el de la fila 4 de lista 2.xlsx')
+  await expect(repeated).toContainText('lista 10.xlsx')
+  await page.getByRole('button', { name: /^Importar \d+ productos$/ }).click()
+  await expect(page.getByRole('status').first()).toContainText('Listo')
+})
+
+test('says when some files are not parts of the same list', async ({ page }) => {
+  await page.goto('/#/inventory/excel')
+  const { path } = await download(page, () => page.getByRole('button', { name: 'Exportar productos' }).click())
+  const own = { name: 'productos.xlsx', mimeType: '', buffer: await readFile(path) }
+  const other = { name: 'lista.xlsx', mimeType: '', buffer: await readFile(LIST) }
+  await page.locator('input[type=file]').setInputFiles([own, other])
+  await expect(page.getByRole('alert')).toContainText('no tienen las mismas columnas')
+})
+
+test('nothing else can be used while it exports, and it can be cancelled', async ({ page }) => {
+  await page.route('**/api/excel/products*', () => {}) // It never answers.
+  await page.goto('/#/inventory')
+  await page.goto('/#/inventory/excel')
+  await page.getByRole('button', { name: 'Exportar productos' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Preparando el archivo…' })
+  await expect(dialog.getByRole('progressbar')).toBeVisible()
+  await page.goBack()
+  await page.keyboard.press('F10')
+  await expect(page).toHaveURL(/#\/inventory\/excel$/)
+  await expect(dialog).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+  await expect(page.getByRole('alert')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Exportar productos' })).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(page).toHaveURL(/#\/inventory$/)
+})
+
+test('an import has to end before anything else', async ({ page }) => {
+  let finish = () => {}
+  const isAllowed = new Promise<void>((resolve) => (finish = resolve))
+  await page.route('**/api/excel/products/import', async (route) => {
+    await isAllowed
+    await route.continue()
+  })
+  await page.goto('/#/inventory')
+  await page.goto('/#/inventory/excel')
+  await chooseFile(page, LIST)
+  await page.getByRole('button', { name: 'Importar 3 productos' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Importando…' })
+  await expect(dialog).toBeVisible()
+  await expect(dialog.getByRole('button')).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Escape')
+  await page.goBack()
+  await expect(dialog).toBeVisible()
+  await expect(page).toHaveURL(/#\/inventory\/excel$/)
+  finish()
+  await expect(dialog).toHaveCount(0)
+  await expect(page.getByRole('status').first()).toContainText('Listo: 3 productos nuevos.')
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('link', { name: /Alfajor/ })).toBeVisible()
+})
+
+test('exports the sales of each month apart, and can be cancelled', async ({ page, request }) => {
+  await sellProduct(request, await createProduct(request, 'Yerba', { formula: '900', quantity: 5 }), 1)
+  await page.goto('/#/sales')
+  await expect(page.getByLabel('Día', { exact: true })).not.toHaveValue('')
+  await page.keyboard.press('F10')
+  const dialog = page.getByRole('dialog')
+  await dialog.getByText('Uno por mes', { exact: true }).click()
+  await page.route('**/api/excel/sales*', () => {})
+  await dialog.getByRole('button', { name: 'Exportar' }).click()
+  await expect(dialog).toHaveAccessibleName('Exportando las ventas…')
+  await dialog.getByRole('button', { name: 'Cancelar' }).click()
+  await expect(dialog).toBeHidden()
+
+  await page.unroute('**/api/excel/sales*')
+  await page.keyboard.press('F10')
+  // It has sales of only one month, so there is only one file.
+  const { name } = await download(page, () => dialog.getByRole('button', { name: 'Exportar' }).click())
+  expect(name).toMatch(/\.xlsx$/)
 })

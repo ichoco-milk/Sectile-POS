@@ -1,10 +1,10 @@
 <script lang="ts">
-  import type { ExcelPreview, ExcelProduct, ExcelRowKind } from '$contract'
+  import type { ExcelPreview, ExcelProduct, ExcelRowKind, ExcelUpload } from '$contract'
   import { i18n } from '$shared/i18n/i18n.svelte'
   import { formatMoney } from '$shared/money'
   import { problemText, warningText } from './texts'
 
-  let { preview }: { preview: ExcelPreview } = $props()
+  let { preview, files }: { preview: ExcelPreview; files: ExcelUpload[] } = $props()
 
   const t = $derived(i18n.t.excel)
 
@@ -48,13 +48,13 @@
   <section class="flex flex-col gap-2">
     <h3 class="font-bold">{t.sections[kind](count)}</h3>
     <ul class="flex flex-col divide-y divide-line rounded-xl bg-surface px-4 shadow-card">
-      {#each rows as { number, before, after, problem, warnings } (number)}
+      {#each rows as { file, number, before, after, problem, warnings } (`${file} ${number}`)}
         <li class="flex gap-4 py-2.5">
           <span class="w-16 shrink-0 text-sm leading-6 text-ink-muted tabular-nums">{t.row(number)}</span>
           <div class="flex min-w-0 flex-1 flex-col gap-0.5">
             <p class="font-semibold wrap-anywhere">{before?.name || after.name || t.withoutName}</p>
             {#if problem}
-              <p class="text-danger">{problemText(problem)}</p>
+              <p class="text-danger">{problemText(problem, files.length > 1 ? files[problem.file].name : undefined)}</p>
             {:else if kind !== 'question'}
               <dl class="flex flex-wrap gap-x-5 text-sm tabular-nums">
                 {#each changesOf(before, after) as change (change.label)}
@@ -71,6 +71,7 @@
                 {/each}
               </dl>
             {/if}
+            {#if files.length > 1}<p class="text-sm wrap-anywhere text-ink-muted">{files[file].name}</p>{/if}
             {#each warnings as warning (warning.code)}
               <p class="text-sm text-warning">{warningText(warning)}</p>
             {/each}

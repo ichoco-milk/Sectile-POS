@@ -16,15 +16,28 @@ export const excel = {
     'Un archivo con todos tus productos, para verlo o cambiarlo en Excel. Los precios salen como fórmulas de Excel, así que si cambiás un costo se recalculan solos. Las variables van en otra hoja.',
   exportProducts: 'Exportar productos',
   exporting: 'Preparando el archivo…',
-  productsFile: (day: string) => `productos ${day}.xlsx`,
-  saved: (name: string) => `Listo. Quedó en Descargas como «${name}».`,
+  exportingExplanation: 'Mientras tanto no se puede usar el POS en esta PC. Si llega un cliente, cancelá y hacelo después: no cambia nada.',
+  /** Without how it ends, because several files go in a .zip. */
+  productsFile: (day: string) => `productos ${day}`,
+  saved: (name: string, isZip: boolean) =>
+    `Listo. Quedó en Descargas como «${name}».${isZip ? ' Adentro están las partes. Para importarlas juntas, elegí ese mismo .zip.' : ''}`,
+  split: {
+    label: 'Archivos',
+    one: 'Uno solo',
+    month: 'Uno por mes',
+    rows: 'Dividir por filas',
+    rowsPerFile: 'Filas por archivo, como máximo',
+    wrongRows: 'Tiene que ser un número entre 100 y 1.048.575',
+    salesAreWhole: 'Una venta nunca queda partida entre dos archivos.',
+  },
 
   import: 'Importar',
   importExplanation:
-    'Traé los cambios que hiciste en ese archivo, o los productos de otro Excel. Antes de guardar nada te mostramos qué cambia.',
-  chooseFile: 'Elegir archivo',
-  otherFile: 'Elegir otro archivo',
-  reading: 'Leyendo el archivo…',
+    'Traé los cambios que hiciste en ese archivo, o los productos de otro Excel. Si está dividido en partes, elegilas todas juntas. Antes de guardar nada te mostramos qué cambia.',
+  chooseFile: 'Elegir archivos',
+  otherFile: 'Elegir otros archivos',
+  files: (count: number) => `${count} archivos`,
+  reading: 'Leyendo…',
 
   columnsExplanation: 'Fijate que cada dato esté en su columna. Si no es la correcta, elegí otra.',
   sheet: 'Hoja',
@@ -69,7 +82,9 @@ export const excel = {
     `${names.join(', ')} ${names.length === 1 ? 'tiene otro valor' : 'tienen otro valor'} en el Excel. Las variables no se importan: se usa el valor del POS.`,
   importCount: (count: number) => `Importar ${products(count)}`,
   importAll: 'Importar',
-  importing: 'Guardando una copia e importando. Con miles de productos puede tardar unos segundos…',
+  importing: 'Importando…',
+  importingExplanation:
+    'Primero se guarda una copia de tus datos. Con miles de productos puede tardar. Hasta que termine no se puede usar el POS en esta PC. Entra todo o no entra nada.',
   done: (created: number, changed: number) =>
     `Listo: ${[
       (created > 0 || changed === 0) && (created === 1 ? '1 producto nuevo' : `${created} productos nuevos`),
@@ -105,7 +120,7 @@ export const excel = {
     quantity: (text: string) => `La cantidad no es un número entero: ${text}`,
     quantity_low: (text: string) => `La cantidad quedaría en ${text}.`,
     deleted: () => 'Este producto se eliminó del POS después de hacer el archivo.',
-    repeated: (_text: string, row: number) => `Es el mismo que el de la fila ${row}.`,
+    repeated: (row: number, file?: string) => `Es el mismo que el de la fila ${row}${file ? ` de ${file}` : ''}.`,
   },
   warnings: {
     formula_lost: (formula: string) => `Pasa a tener un precio fijo. Se pierde su fórmula: ${formula}`,
@@ -122,6 +137,8 @@ export const excel = {
     last: 'Hasta',
     backwards: 'Es antes que el primer día',
     export: 'Exportar',
-    file: (first: string, last: string) => `ventas ${first === last ? first : `${first} a ${last}`}.xlsx`,
+    exporting: 'Exportando las ventas…',
+    /** Without how it ends, because several files go in a .zip. */
+    file: (first: string, last: string) => `ventas ${first === last ? first : `${first} a ${last}`}`,
   },
 }

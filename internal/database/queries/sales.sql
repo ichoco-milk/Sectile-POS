@@ -18,26 +18,43 @@ WHERE day = sqlc.arg(day)
 ORDER BY sold_at DESC, ticket_number DESC
 LIMIT sqlc.arg(page_size) OFFSET sqlc.arg(skip);
 
--- name: ListSalesBetween :many
--- Those from one day to another, both included, in the order in which they were made.
+-- name: ListSaleSizesAfter :many
+-- The next ones in the order in which they were made, with how many things each one sold.
+SELECT sales.day, sales.sold_at, sales.ticket_number, sales.id, sales.cancelled_at,
+       CAST((SELECT count(*) FROM sale_items WHERE sale_id = sales.id) AS INTEGER) AS item_count
+FROM sales
+WHERE (sales.day, sales.sold_at, sales.ticket_number, sales.id) > (sqlc.arg(after_day), CAST(sqlc.arg(after_sold_at) AS INTEGER), CAST(sqlc.arg(after_ticket) AS INTEGER), sqlc.arg(after_id)) AND sales.day <= sqlc.arg(last_day)
+ORDER BY sales.day, sales.sold_at, sales.ticket_number, sales.id
+LIMIT sqlc.arg(batch_size);
+
+-- name: ListSalesAfter :many
+-- The next ones in that order until one, either those that were cancelled or the others.
 SELECT sales.*,
-       CAST((SELECT sum(quantity * price_cents) FROM sale_items WHERE sale_id = sales.id) AS INTEGER) AS total_cents,
+       CAST((SELECT coalesce(sum(quantity * price_cents), 0) FROM sale_items WHERE sale_id = sales.id) AS INTEGER) AS total_cents,
        CAST((SELECT coalesce(sum(amount_cents), 0) FROM payments WHERE sale_id = sales.id AND method = 'cash') AS INTEGER) AS cash_cents,
        CAST((SELECT coalesce(sum(amount_cents), 0) FROM payments WHERE sale_id = sales.id AND method = 'transfer') AS INTEGER) AS transfer_cents,
        CAST((SELECT coalesce(sum(amount_cents), 0) FROM payments WHERE sale_id = sales.id) AS INTEGER) AS paid_cents
 FROM sales
-WHERE day BETWEEN sqlc.arg(first_day) AND sqlc.arg(last_day)
-ORDER BY day, sold_at, ticket_number;
+WHERE (sales.day, sales.sold_at, sales.ticket_number, sales.id) > (sqlc.arg(after_day), CAST(sqlc.arg(after_sold_at) AS INTEGER), CAST(sqlc.arg(after_ticket) AS INTEGER), sqlc.arg(after_id))
+  AND (sales.day, sales.sold_at, sales.ticket_number, sales.id) <= (sqlc.arg(until_day), CAST(sqlc.arg(until_sold_at) AS INTEGER), CAST(sqlc.arg(until_ticket) AS INTEGER), sqlc.arg(until_id))
+  AND (sales.cancelled_at IS NOT NULL) = CAST(sqlc.arg(is_cancelled) AS BOOLEAN)
+ORDER BY sales.day, sales.sold_at, sales.ticket_number, sales.id
+LIMIT sqlc.arg(batch_size);
 
--- name: ListItemsBetween :many
--- What was sold from one day to another, both included, in the same order. A product that was deleted still has its barcode.
-SELECT sales.ticket_letter, sales.ticket_number, sales.sold_at, sales.day, sales.cancelled_at,
-       sale_items.name, sale_items.quantity, sale_items.price_cents,
+-- name: ListSoldItemsAfter :many
+-- The next things that the sales until one sold, in the same order, without those of the cancelled ones. After a sale come the
+-- things that it still has after a position. A product that was deleted still has its barcode.
+SELECT sales.id AS sale_id, sales.ticket_letter, sales.ticket_number, sales.sold_at, sales.day,
+       sale_items.position, sale_items.name, sale_items.quantity, sale_items.price_cents,
        (SELECT barcode FROM products
         WHERE id = coalesce((SELECT root_id FROM joined_records WHERE record_id = sale_items.product_id), sale_items.product_id)) AS barcode
 FROM sales JOIN sale_items ON sale_items.sale_id = sales.id
-WHERE day BETWEEN sqlc.arg(first_day) AND sqlc.arg(last_day)
-ORDER BY day, sold_at, ticket_number, sale_items.position;
+WHERE (sales.day, sales.sold_at, sales.ticket_number, sales.id) >= (sqlc.arg(after_day), CAST(sqlc.arg(after_sold_at) AS INTEGER), CAST(sqlc.arg(after_ticket) AS INTEGER), sqlc.arg(after_id))
+  AND (sales.day, sales.sold_at, sales.ticket_number, sales.id) <= (sqlc.arg(until_day), CAST(sqlc.arg(until_sold_at) AS INTEGER), CAST(sqlc.arg(until_ticket) AS INTEGER), sqlc.arg(until_id))
+  AND (sales.id <> sqlc.arg(after_id) OR sale_items.position > sqlc.arg(after_position))
+  AND sales.cancelled_at IS NULL
+ORDER BY sales.day, sales.sold_at, sales.ticket_number, sales.id, sale_items.position
+LIMIT sqlc.arg(batch_size);
 
 -- name: CountSalesOfDay :one
 SELECT count(*) AS total, count(cancelled_at) AS cancelled FROM sales WHERE day = ?;

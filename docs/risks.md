@@ -109,7 +109,10 @@ Facts that are easy to miss and costly to learn late. How the code is written is
 
 - **The files were only opened with LibreOffice** and with openpyxl, a library of Python, not with the Excel of Microsoft. Try one
   there before relying on it.
-- **An import stops this PC from selling while it saves.** 10,000 new products took 9 seconds, and 1,000 less than one.
+- **An import stops this PC from selling while it saves.** 20,000 new products took 13 seconds.
+- **What an import and an export need was measured** on December 27, 2026, on Linux. Exporting 330,000 sales with 990,000 things took
+  12 seconds and 11 MB of memory, and 150,000 products 4 seconds and 17 MB. The preview of 150,000 products took 12 to 16 seconds
+  and some 230 MB, because the products are in memory. So an import has at most 200,000 rows (`MaxImportRows`).
 - **Going back after an import is by hand.** The copy is in `backups`, and putting it in its place loses what was done since then.
 
 ## Integrations

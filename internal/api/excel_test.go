@@ -1,10 +1,14 @@
 package api
 
 import (
+	"bytes"
 	"encoding/json"
+	"fmt"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -18,6 +22,28 @@ func exportProducts(t *testing.T, handler http.Handler) []byte {
 		t.Fatalf("status = %d, body = %.200s", response.Code, response.Body)
 	}
 	return response.Body.Bytes()
+}
+
+func upload(t *testing.T, handler http.Handler, content []byte) []string {
+	t.Helper()
+	response := sendFile(handler, uploadContentType, content)
+	var body contract.ExcelUploadResponse
+	if err := json.Unmarshal(response.Body.Bytes(), &body); err != nil || response.Code != http.StatusCreated {
+		t.Fatalf("status = %d, body = %s", response.Code, response.Body)
+	}
+	var ids []string
+	for _, file := range body.Files {
+		ids = append(ids, file.ID)
+	}
+	return ids
+}
+
+func sendFile(handler http.Handler, contentType string, content []byte) *httptest.ResponseRecorder {
+	request := httptest.NewRequest(http.MethodPost, "/api/excel/uploads?name=lista.xlsx", bytes.NewReader(content))
+	request.Header.Set("Content-Type", contentType)
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, request)
+	return response
 }
 
 func encode(t *testing.T, value any) string {
@@ -51,12 +77,12 @@ func TestImportsInAnotherShopWhatOneExports(t *testing.T) {
 
 	dir := t.TempDir()
 	second := newDatabaseHandler(t, filepath.Join(dir, "pos.db"))
-	input := contract.ExcelInput{File: file}
+	input := contract.ExcelInput{Files: upload(t, second, file)}
 	seen := preview(t, second, input)
 	if seen.NewCount != 2 || seen.ProblemCount != 0 || !seen.IsExported || seen.Sheet != "Productos" || len(seen.Rows) != 2 {
 		t.Errorf("preview = %+v", seen)
 	}
-	if got, want := encode(t, seen.Rows[0]), `{"number":2,"kind":"new","before":null,"after":{"name":"Pan","barcode":"","costCents":null,`+
+	if got, want := encode(t, seen.Rows[0]), `{"file":0,"number":2,"kind":"new","before":null,"after":{"name":"Pan","barcode":"","costCents":null,`+
 		`"formula":"800","priceCents":80000,"quantity":0},"problem":null,"warnings":[]}`; got != want {
 		t.Errorf("row = %s, want %s", got, want)
 	}
@@ -87,7 +113,7 @@ func TestAnImportWithoutACopyChangesNothing(t *testing.T) {
 	dir := t.TempDir()
 	handler := newDatabaseHandler(t, filepath.Join(dir, "pos.db"))
 	createProduct(t, handler, `{"name":"Yerba","price":{"formula":"800"}}`)
-	input := contract.ExcelInput{File: exportProducts(t, handler), SameNames: new(contract.ExcelSameNamesCreate)}
+	input := contract.ExcelInput{Files: upload(t, handler, exportProducts(t, handler)), SameNames: new(contract.ExcelSameNamesCreate)}
 	// With these columns, it is as if another program had made it.
 	input.Columns = map[contract.ExcelField]int{contract.ExcelFieldName: 1, contract.ExcelFieldPrice: 2}
 	if seen := preview(t, handler, input); seen.ProblemCount+seen.NewCount+seen.ChangedCount != 1 {
@@ -96,7 +122,7 @@ func TestAnImportWithoutACopyChangesNothing(t *testing.T) {
 
 	other := newDatabaseHandler(t, filepath.Join(t.TempDir(), "pos.db"))
 	createProduct(t, other, `{"name":"Pan","price":{"formula":"900"}}`)
-	input = contract.ExcelInput{File: exportProducts(t, other)}
+	input = contract.ExcelInput{Files: upload(t, handler, exportProducts(t, other))}
 	seen := preview(t, handler, input)
 	// A file in the place of the folder.
 	if err := os.WriteFile(filepath.Join(dir, "backups"), nil, 0o600); err != nil {
@@ -113,19 +139,22 @@ func TestAnImportWithoutACopyChangesNothing(t *testing.T) {
 
 func TestSaysWhatIsWrongWithAFileOfExcel(t *testing.T) {
 	handler := newDatabaseHandler(t, filepath.Join(t.TempDir(), "pos.db"))
-	file := exportProducts(t, handler)
+	file := upload(t, handler, exportProducts(t, handler))
+	foreign := contract.ExcelInput{Files: slices.Concat(file, upload(t, handler, []byte("Nombre;Precio")))}
 	tests := map[string]struct {
 		input contract.ExcelInput
 		code  contract.ErrorCode
 	}{
-		"csv":           {contract.ExcelInput{File: []byte("Nombre;Precio")}, contract.ErrorCodeExcelInvalid},
-		"xls":           {contract.ExcelInput{File: []byte("\xD0\xCF\x11\xE0\xA1\xB1\x1A\xE1 more")}, contract.ErrorCodeExcelOld},
-		"too large":     {contract.ExcelInput{File: make([]byte, maxExcelBytes)}, contract.ErrorCodeExcelTooLarge},
-		"other sheet":   {contract.ExcelInput{File: file, Sheet: "Hoja 9"}, contract.ErrorCodeInvalidRequest},
-		"other answer":  {contract.ExcelInput{File: file, SameNames: new(contract.ExcelSameNames("all"))}, contract.ErrorCodeInvalidRequest},
-		"other field":   {contract.ExcelInput{File: file, Columns: map[contract.ExcelField]int{"color": 1}}, contract.ErrorCodeInvalidRequest},
-		"one column":    {contract.ExcelInput{File: file, Columns: map[contract.ExcelField]int{"name": 1, "cost": 1}}, contract.ErrorCodeInvalidRequest},
-		"column before": {contract.ExcelInput{File: file, Columns: map[contract.ExcelField]int{"name": -1}}, contract.ErrorCodeInvalidRequest},
+		"csv":           {contract.ExcelInput{Files: upload(t, handler, []byte("Nombre;Precio"))}, contract.ErrorCodeExcelInvalid},
+		"csv as a part": {foreign, contract.ErrorCodeExcelInvalid},
+		"xls":           {contract.ExcelInput{Files: upload(t, handler, []byte("\xD0\xCF\x11\xE0\xA1\xB1\x1A\xE1 more"))}, contract.ErrorCodeExcelOld},
+		"no file":       {contract.ExcelInput{}, contract.ErrorCodeInvalidRequest},
+		"a path":        {contract.ExcelInput{Files: []string{"../pos.db"}}, contract.ErrorCodeExcelGone},
+		"other sheet":   {contract.ExcelInput{Files: file, Sheet: "Hoja 9"}, contract.ErrorCodeInvalidRequest},
+		"other answer":  {contract.ExcelInput{Files: file, SameNames: new(contract.ExcelSameNames("all"))}, contract.ErrorCodeInvalidRequest},
+		"other field":   {contract.ExcelInput{Files: file, Columns: map[contract.ExcelField]int{"color": 1}}, contract.ErrorCodeInvalidRequest},
+		"one column":    {contract.ExcelInput{Files: file, Columns: map[contract.ExcelField]int{"name": 1, "cost": 1}}, contract.ErrorCodeInvalidRequest},
+		"column before": {contract.ExcelInput{Files: file, Columns: map[contract.ExcelField]int{"name": -1}}, contract.ErrorCodeInvalidRequest},
 	}
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {
@@ -134,6 +163,47 @@ func TestSaysWhatIsWrongWithAFileOfExcel(t *testing.T) {
 				t.Errorf("status = %d, body = %s, want %s", response.Code, response.Body, want)
 			}
 		})
+	}
+}
+
+func TestUploads(t *testing.T) {
+	dir := t.TempDir()
+	handler := newDatabaseHandler(t, filepath.Join(dir, "pos.db"))
+	if response := sendFile(handler, "text/plain", []byte("a")); response.Code != http.StatusBadRequest {
+		t.Errorf("status = %d, body = %s, want it refused as from another website", response.Code, response.Body)
+	}
+	if response := sendFile(handler, uploadContentType, make([]byte, maxUploadBytes+1)); !strings.Contains(response.Body.String(), string(contract.ErrorCodeExcelTooLarge)) {
+		t.Errorf("status = %d, body = %s", response.Code, response.Body)
+	}
+	ids := upload(t, handler, exportProducts(t, handler))
+	send(handler, http.MethodDelete, "/api/excel/uploads/"+ids[0], "")
+	response := send(handler, http.MethodPost, "/api/excel/products/preview", encode(t, contract.ExcelInput{Files: ids}))
+	if response.Code != http.StatusGone {
+		t.Errorf("status = %d, body = %s", response.Code, response.Body)
+	}
+	if left, err := os.ReadDir(filepath.Join(dir, "excel")); err != nil || len(left) != 0 {
+		t.Errorf("left = %v, err = %v, want nothing", left, err)
+	}
+}
+
+func TestWhatIsExportedInPartsIsImportedAtOnce(t *testing.T) {
+	first := newDatabaseHandler(t, filepath.Join(t.TempDir(), "pos.db"))
+	for i := range 101 {
+		createProduct(t, first, fmt.Sprintf(`{"name":"P%03d","price":{"formula":"800"}}`, i))
+	}
+	response := send(first, http.MethodGet, "/api/excel/products?rowsPerFile=100", "")
+	if response.Code != http.StatusOK || response.Header().Get("Content-Type") != "application/zip" {
+		t.Fatalf("status = %d, body = %.200s", response.Code, response.Body)
+	}
+	second := newDatabaseHandler(t, filepath.Join(t.TempDir(), "pos.db"))
+	ids := upload(t, second, response.Body.Bytes())
+	if seen := preview(t, second, contract.ExcelInput{Files: ids}); len(ids) != 2 || seen.NewCount != 101 || seen.ProblemCount != 0 {
+		t.Errorf("%d files, preview = %+v", len(ids), seen)
+	}
+	for _, query := range []string{"rowsPerFile=1", "rowsPerFile=many", "byMonth=true"} {
+		if response := send(first, http.MethodGet, "/api/excel/products?"+query, ""); response.Code != http.StatusBadRequest {
+			t.Errorf("%s: status = %d", query, response.Code)
+		}
 	}
 }
 

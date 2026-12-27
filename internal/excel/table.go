@@ -2,6 +2,8 @@ package excel
 
 import (
 	"cmp"
+	"fmt"
+	"iter"
 	"slices"
 	"strings"
 	"unicode"
@@ -57,48 +59,97 @@ type Column struct {
 	Example string
 }
 
-// table is a sheet with products.
+// table says how the products are in a sheet.
 type table struct {
 	columns []Column
 	// chosen are those that the titles tell, until the user says others.
 	chosen Columns
+	// titlesAt is the number of the row with the titles, or 0 if there is none. The products are below it.
+	titlesAt int
 	// exportedColumn is the hidden one, or -1 if the POS did not make the file.
 	exportedColumn int
-	// rows are those below the titles.
-	rows []xlsx.Row
+	// rowCount is how many rows with something there are below the titles.
+	rowCount int
+}
+
+func (t table) hasTitlesOf(other table) bool {
+	return slices.EqualFunc(t.columns, other.columns, func(a, b Column) bool { return a.Index == b.Index && a.Title == b.Title })
 }
 
 // titleSearch is how many rows with something may be before the titles, such as the name of the shop.
 const titleSearch = 20
 
-func newTable(rows []xlsx.Row) table {
-	at, chosen := findTitles(rows)
-	read := table{chosen: chosen, exportedColumn: -1, rows: rows}
-	var header xlsx.Row
-	if at >= 0 {
-		header, read.rows = rows[at], rows[at+1:]
-	}
-	count := 0
-	for _, row := range rows[max(0, at):] {
-		count = max(count, len(row.Values))
-	}
-	for i := range count {
-		title := strings.TrimSpace(header.Column(i).Text)
-		if title == exportedTitle {
-			read.exportedColumn = i
-			continue
-		}
-		example := ""
-		for _, row := range read.rows {
-			if example = showValue(row.Column(i)); example != "" {
-				break
+// readTable goes through the whole sheet, without keeping it. It returns xlsx.ErrTooLarge if there are more rows than those.
+func readTable(rows iter.Seq2[xlsx.Row, error], maxRows int) (table, error) {
+	read := table{exportedColumn: -1}
+	var first []xlsx.Row
+	var titles xlsx.Row
+	var examples []string
+	add := func(row xlsx.Row) {
+		for i := range row.Values {
+			if i == len(examples) {
+				examples = append(examples, "")
+			}
+			if examples[i] == "" {
+				examples[i] = showValue(row.Values[i])
 			}
 		}
-		if title != "" || example != "" {
+		read.rowCount++
+	}
+	start := func() {
+		at, chosen := findTitles(first)
+		read.chosen = chosen
+		if at >= 0 {
+			titles, read.titlesAt = first[at], first[at].Number
+		}
+		for _, row := range first[at+1:] {
+			add(row)
+		}
+	}
+	isStarted := false
+	for row, err := range rows {
+		if err != nil {
+			return table{}, err
+		}
+		if isStarted {
+			add(row)
+		} else if first = append(first, row); len(first) == titleSearch {
+			start()
+			isStarted = true
+		}
+		if read.rowCount > maxRows {
+			return table{}, fmt.Errorf("%w: it has more than %d rows", xlsx.ErrTooLarge, maxRows)
+		}
+	}
+	if !isStarted {
+		start()
+	}
+	for i := range max(len(titles.Values), len(examples)) {
+		title, example := strings.TrimSpace(titles.Column(i).Text), ""
+		if i < len(examples) {
+			example = examples[i]
+		}
+		if title == exportedTitle {
+			read.exportedColumn = i
+		} else if title != "" || example != "" {
 			read.columns = append(read.columns, Column{Index: i, Letters: xlsx.ColumnLetters(i), Title: title, Example: example})
 		}
 	}
-	return read
+	return read, nil
+}
+
+// firstRows returns those among which the titles are.
+func firstRows(file *xlsx.File, sheet string) ([]xlsx.Row, error) {
+	var first []xlsx.Row
+	for row, err := range file.Rows(sheet) {
+		if err != nil {
+			return nil, err
+		}
+		if first = append(first, row); len(first) == titleSearch {
+			break
+		}
+	}
+	return first, nil
 }
 
 func showValue(value xlsx.Value) string {
@@ -178,7 +229,7 @@ func chooseSheet(file *xlsx.File) (string, error) {
 		if sheet == variablesSheet && len(sheets) > 1 {
 			continue
 		}
-		rows, err := file.Rows(sheet)
+		rows, err := firstRows(file, sheet)
 		if err != nil {
 			return "", err
 		}

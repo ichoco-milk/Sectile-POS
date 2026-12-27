@@ -22,6 +22,7 @@ import (
 	"pos/internal/barcodes"
 	"pos/internal/database"
 	"pos/internal/devices"
+	"pos/internal/excel"
 	"pos/internal/invoices"
 	"pos/internal/mercadopago"
 	"pos/internal/network"
@@ -113,6 +114,12 @@ func run(dir string, logs *applog.Log) error {
 		return fmt.Errorf("prepare the updates: %w", err)
 	}
 
+	excelFiles, err := excel.NewFolder(filepath.Join(dir, "excel"))
+	if err != nil {
+		// Only what was left of another time stays there.
+		slog.Error("files of Excel not deleted", "error", err)
+	}
+
 	apiHandler := api.NewHandler(api.Dependencies{
 		Logger:         backendLogger,
 		FrontendLogger: logger.With(applog.SourceKey, applog.SourceFrontend),
@@ -120,6 +127,7 @@ func run(dir string, logs *applog.Log) error {
 		Database:       connection,
 		BarcodeFinder:  barcodes.NewFinder(http.DefaultClient, backendLogger),
 		Backups:        backups,
+		Excel:          excelFiles,
 		Invoices:       office,
 		Network:        node,
 		Transfers:      transfers,

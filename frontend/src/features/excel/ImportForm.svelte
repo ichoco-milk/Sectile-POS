@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { ExcelField, ExcelImportResult, ExcelInput, ExcelPreview, ExcelSameNames } from '$contract'
+  import type { ExcelField, ExcelImportResult, ExcelInput, ExcelPreview, ExcelSameNames, ExcelUpload } from '$contract'
   import { ApiError } from '$shared/api/client'
   import { i18n } from '$shared/i18n/i18n.svelte'
   import { focusFirst, moveInForm } from '$shared/keyboard/arrows'
@@ -9,18 +9,19 @@
   import ErrorMessage from '$shared/ui/ErrorMessage.svelte'
   import { focusFirstError } from '$shared/ui/Field.svelte'
   import { importProducts, previewImport } from './api'
+  import ProgressDialog from './ProgressDialog.svelte'
   import RowList from './RowList.svelte'
   import SelectField from './SelectField.svelte'
 
   type Props = {
-    /** Its content is in base64. */
-    file: { name: string; content: string }
-    /** Asks for another file. */
+    /** One, or the parts of a list. */
+    files: ExcelUpload[]
+    /** Asks for others. */
     onother: () => void
     onimported: (result: ExcelImportResult) => void
   }
 
-  let { file, onother, onimported }: Props = $props()
+  let { files, onother, onimported }: Props = $props()
 
   const FIELDS: ExcelField[] = ['barcode', 'name', 'cost', 'price', 'quantity']
   /** For a detail that is in no column. */
@@ -43,16 +44,16 @@
   let form = $state<HTMLFormElement>()
 
   const input = $derived<ExcelInput>({
-    file: file.content,
+    files: files.map(({ id }) => id),
     sheet,
     columns,
     sameNames: sameNames || null,
     countsStock: stock === 'count',
   })
 
-  // Another file has other columns, and other answers.
+  // Other files have other columns, and other answers.
   $effect.pre(() => {
-    void file
+    void files
     sheet = ''
     columns = null
     sameNames = ''
@@ -123,18 +124,14 @@
 </script>
 
 <div class="flex flex-wrap items-center justify-between gap-3">
-  <h2 class="min-w-0 truncate text-lg font-bold">{file.name}</h2>
-  {#if !isImporting}<Button digit="2" label={t.otherFile} onclick={onother} />{/if}
+  <div class="min-w-0">
+    <h2 class="truncate text-lg font-bold">{files.length === 1 ? files[0].name : t.files(files.length)}</h2>
+    {#if files.length > 1}<p class="line-clamp-2 text-sm text-ink-muted">{files.map(({ name }) => name).join(', ')}</p>{/if}
+  </div>
+  <Button digit="2" label={t.otherFile} onclick={onother} />
 </div>
 
-{#if isImporting}
-  <div role="status" class="flex flex-col gap-3">
-    <p class="font-semibold">{t.importing}</p>
-    <div class="h-1.5 max-w-md overflow-hidden rounded-full bg-line">
-      <div class="h-full w-1/3 animate-slide rounded-full bg-accent"></div>
-    </div>
-  </div>
-{:else if !preview}
+{#if !preview}
   {#if error}
     <ErrorMessage {error} />
   {:else}
@@ -212,5 +209,7 @@
     </div>
   </form>
 
-  <RowList {preview} />
+  <RowList {preview} {files} />
 {/if}
+
+{#if isImporting}<ProgressDialog title={t.importing} explanation={t.importingExplanation} />{/if}

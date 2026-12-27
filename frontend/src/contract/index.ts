@@ -197,8 +197,16 @@ export const ErrorCodeDeviceNotCopied = "device_not_copied";
 export const ErrorCodeDeviceNotFound = "device_not_found";
 export const ErrorCodeDeviceNotReady = "device_not_ready";
 export const ErrorCodeDiskFull = "disk_full";
+/**
+ * ErrorCodeExcelGone is for an upload that is no longer there.
+ */
+export const ErrorCodeExcelGone = "excel_gone";
 export const ErrorCodeExcelInvalid = "excel_invalid";
 export const ErrorCodeExcelOld = "excel_old";
+/**
+ * ErrorCodeExcelPartsDiffer is for files that do not have the same columns.
+ */
+export const ErrorCodeExcelPartsDiffer = "excel_parts_differ";
 export const ErrorCodeExcelTooLarge = "excel_too_large";
 export const ErrorCodeFolderNotFound = "folder_not_found";
 export const ErrorCodeFolderNotWritable = "folder_not_writable";
@@ -227,7 +235,7 @@ export const ErrorCodeUpdateRefused = "update_refused";
 export const ErrorCodeVariableCycle = "variable_cycle";
 export const ErrorCodeVATUnknown = "vat_unknown";
 export const ErrorCodeVersionsDiffer = "versions_differ";
-export type ErrorCode = typeof ErrorCodeAddressInvalid | typeof ErrorCodeAlreadySettled | typeof ErrorCodeArcaCertificate | typeof ErrorCodeArcaClock | typeof ErrorCodeArcaLoggedIn | typeof ErrorCodeArcaNotLinked | typeof ErrorCodeArcaOffline | typeof ErrorCodeArcaRefused | typeof ErrorCodeArcaUnavailable | typeof ErrorCodeBarcodeTaken | typeof ErrorCodeCertificateInvalid | typeof ErrorCodeCertificateOther | typeof ErrorCodeCodeExpired | typeof ErrorCodeCodeIsHere | typeof ErrorCodeCodeWrong | typeof ErrorCodeCopyNewer | typeof ErrorCodeCopyUnusable | typeof ErrorCodeCustomerUnidentified | typeof ErrorCodeDatabaseDamaged | typeof ErrorCodeDatabaseUnavailable | typeof ErrorCodeDeviceBlocked | typeof ErrorCodeDeviceBusy | typeof ErrorCodeDeviceLocked | typeof ErrorCodeDeviceNotCopied | typeof ErrorCodeDeviceNotFound | typeof ErrorCodeDeviceNotReady | typeof ErrorCodeDiskFull | typeof ErrorCodeExcelInvalid | typeof ErrorCodeExcelOld | typeof ErrorCodeExcelTooLarge | typeof ErrorCodeFolderNotFound | typeof ErrorCodeFolderNotWritable | typeof ErrorCodeImportChanged | typeof ErrorCodeInternal | typeof ErrorCodeInternetUnavailable | typeof ErrorCodeInvalidRequest | typeof ErrorCodeInvoiceEmpty | typeof ErrorCodeInvoiceNotReady | typeof ErrorCodeInvoiceSent | typeof ErrorCodeLimitReached | typeof ErrorCodeLogsUnavailable | typeof ErrorCodeMercadoPagoUnavailable | typeof ErrorCodeMercadoPagoToken | typeof ErrorCodeMercadoPagoOffline | typeof ErrorCodeMercadoPagoNotConnected | typeof ErrorCodeNameTaken | typeof ErrorCodeNotFound | typeof ErrorCodeOtherNetwork | typeof ErrorCodePointTaken | typeof ErrorCodeSaleCancelled | typeof ErrorCodeSaleExists | typeof ErrorCodeTransferUsed | typeof ErrorCodeUpdateFailed | typeof ErrorCodeUpdateRefused | typeof ErrorCodeVariableCycle | typeof ErrorCodeVATUnknown | typeof ErrorCodeVersionsDiffer;
+export type ErrorCode = typeof ErrorCodeAddressInvalid | typeof ErrorCodeAlreadySettled | typeof ErrorCodeArcaCertificate | typeof ErrorCodeArcaClock | typeof ErrorCodeArcaLoggedIn | typeof ErrorCodeArcaNotLinked | typeof ErrorCodeArcaOffline | typeof ErrorCodeArcaRefused | typeof ErrorCodeArcaUnavailable | typeof ErrorCodeBarcodeTaken | typeof ErrorCodeCertificateInvalid | typeof ErrorCodeCertificateOther | typeof ErrorCodeCodeExpired | typeof ErrorCodeCodeIsHere | typeof ErrorCodeCodeWrong | typeof ErrorCodeCopyNewer | typeof ErrorCodeCopyUnusable | typeof ErrorCodeCustomerUnidentified | typeof ErrorCodeDatabaseDamaged | typeof ErrorCodeDatabaseUnavailable | typeof ErrorCodeDeviceBlocked | typeof ErrorCodeDeviceBusy | typeof ErrorCodeDeviceLocked | typeof ErrorCodeDeviceNotCopied | typeof ErrorCodeDeviceNotFound | typeof ErrorCodeDeviceNotReady | typeof ErrorCodeDiskFull | typeof ErrorCodeExcelGone | typeof ErrorCodeExcelInvalid | typeof ErrorCodeExcelOld | typeof ErrorCodeExcelPartsDiffer | typeof ErrorCodeExcelTooLarge | typeof ErrorCodeFolderNotFound | typeof ErrorCodeFolderNotWritable | typeof ErrorCodeImportChanged | typeof ErrorCodeInternal | typeof ErrorCodeInternetUnavailable | typeof ErrorCodeInvalidRequest | typeof ErrorCodeInvoiceEmpty | typeof ErrorCodeInvoiceNotReady | typeof ErrorCodeInvoiceSent | typeof ErrorCodeLimitReached | typeof ErrorCodeLogsUnavailable | typeof ErrorCodeMercadoPagoUnavailable | typeof ErrorCodeMercadoPagoToken | typeof ErrorCodeMercadoPagoOffline | typeof ErrorCodeMercadoPagoNotConnected | typeof ErrorCodeNameTaken | typeof ErrorCodeNotFound | typeof ErrorCodeOtherNetwork | typeof ErrorCodePointTaken | typeof ErrorCodeSaleCancelled | typeof ErrorCodeSaleExists | typeof ErrorCodeTransferUsed | typeof ErrorCodeUpdateFailed | typeof ErrorCodeUpdateRefused | typeof ErrorCodeVariableCycle | typeof ErrorCodeVATUnknown | typeof ErrorCodeVersionsDiffer;
 /**
  * ErrorResponse is the body of every response that is not a success.
  */
@@ -246,13 +254,26 @@ export interface ErrorBody {
 // source: excel.go
 
 /**
- * ExcelInput is a file of Excel with products, and what the user says about it.
+ * ExcelUpload is a file that the user chose to import. The backend keeps it until it is deleted, or the app is closed.
+ */
+export interface ExcelUpload {
+  id: string;
+  name: string;
+}
+/**
+ * ExcelUploadResponse has one for each file of Excel, because a .zip may have several.
+ */
+export interface ExcelUploadResponse {
+  files: ExcelUpload[];
+}
+/**
+ * ExcelInput is one file of Excel with products, or the parts of a long list, and what the user says about them.
  */
 export interface ExcelInput {
   /**
-   * File is the .xlsx in base64.
+   * Files are the IDs of the uploads. They are read as if they were one after the other.
    */
-  file: string;
+  files: string[];
   /**
    * Sheet is empty to use the one that looks like a list of products.
    */
@@ -303,7 +324,7 @@ export interface ExcelPreview {
    */
   isExported: boolean;
   /**
-   * Rows are at most ExcelRowLimit of each kind, first those with warnings. The counts have them all.
+   * Rows are at most 200 of each kind. If there are more, those with warnings are there first. The counts have them all.
    */
   rows: ExcelRow[];
   newCount: number /* int */;
@@ -332,10 +353,6 @@ export interface ExcelPreview {
   digest: string;
 }
 /**
- * ExcelRowLimit is how many rows of each kind a preview has.
- */
-export const ExcelRowLimit = 200;
-/**
  * ExcelColumn is a column of the sheet, for the user to say what it has.
  */
 export interface ExcelColumn {
@@ -357,6 +374,10 @@ export interface ExcelColumn {
  * ExcelRow is what the import does with a row.
  */
 export interface ExcelRow {
+  /**
+   * File is the place of its file in those of the input.
+   */
+  file: number /* int */;
   /**
    * Number is the one that Excel shows.
    */
@@ -412,8 +433,9 @@ export interface ExcelProblem {
    */
   formulaCode: FormulaErrorCode | null;
   /**
-   * Row is the other one, for "repeated".
+   * File and Row are those of the other one, for "repeated".
    */
+  file: number /* int */;
   row: number /* int */;
 }
 export const ExcelProblemCodeNameMissing = "name_missing";
@@ -478,7 +500,7 @@ export const ExcelWarningCodeOtherPrice = "other_price";
 export const ExcelWarningCodeChangedMeanwhile = "changed_meanwhile";
 export type ExcelWarningCode = typeof ExcelWarningCodeFormulaLost | typeof ExcelWarningCodeFormulaUnknown | typeof ExcelWarningCodeOtherPrice | typeof ExcelWarningCodeChangedMeanwhile;
 /**
- * ExcelImportInput imports what an ExcelPreview says. The file and the answers are the same.
+ * ExcelImportInput imports what an ExcelPreview says. The files and the answers are the same.
  */
 export interface ExcelImportInput extends ExcelInput {
   digest: string;

@@ -11,6 +11,7 @@ import (
 	"pos/internal/backup"
 	"pos/internal/barcodes"
 	"pos/internal/database"
+	"pos/internal/excel"
 	"pos/internal/invoices"
 	"pos/internal/network"
 	"pos/internal/payments"
@@ -27,6 +28,7 @@ type Dependencies struct {
 	Database       *database.Connection
 	BarcodeFinder  *barcodes.Finder
 	Backups        *backup.Keeper
+	Excel          *excel.Folder
 	Invoices       *invoices.Office
 	Network        *network.Node
 	Transfers      *payments.Transfers
@@ -63,10 +65,12 @@ func NewHandler(deps Dependencies) http.Handler {
 	handleExcel := func(pattern string, handler databaseHandler) {
 		mux.Handle(pattern, withDatabaseForExcel(deps.Logger, deps.Database, handler))
 	}
-	handleExcel("GET /api/excel/products", handleExportProducts(deps.Logger))
-	handleExcel("POST /api/excel/products/preview", handlePreviewImport(deps.Logger))
-	handleExcel("POST /api/excel/products/import", handleImport(deps.Logger, deps.Database))
-	handleExcel("GET /api/excel/sales", handleExportSales(deps.Logger))
+	handleExcel("GET /api/excel/products", handleExportProducts(deps.Logger, deps.Excel))
+	handleExcel("POST /api/excel/products/preview", handlePreviewImport(deps.Logger, deps.Excel))
+	handleExcel("POST /api/excel/products/import", handleImport(deps.Logger, deps.Database, deps.Excel))
+	handleExcel("GET /api/excel/sales", handleExportSales(deps.Logger, deps.Excel))
+	mux.Handle("POST /api/excel/uploads", handleUploadExcel(deps.Logger, deps.Excel))
+	mux.Handle("DELETE /api/excel/uploads/{id}", handleDeleteUpload(deps.Excel))
 	handleDB("GET /api/variables", handleListVariables(deps.Logger))
 	handleDB("POST /api/variables", handleCreateVariable(deps.Logger))
 	handleDB("PUT /api/variables/{id}", handleUpdateVariable(deps.Logger))

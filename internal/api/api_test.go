@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"pos/internal/database"
+	"pos/internal/excel"
 )
 
 var discardLogger = slog.New(slog.DiscardHandler)
@@ -19,7 +20,11 @@ func newDatabaseHandler(t *testing.T, path string) http.Handler {
 	t.Helper()
 	connection := database.NewConnection(path, "pc")
 	t.Cleanup(func() { connection.Close() })
-	return NewHandler(Dependencies{Logger: discardLogger, Database: connection})
+	folder, err := excel.NewFolder(filepath.Join(filepath.Dir(path), "excel"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return NewHandler(Dependencies{Logger: discardLogger, Database: connection, Excel: folder})
 }
 
 func checkResponse(t *testing.T, response *httptest.ResponseRecorder, wantStatus int, wantBody string) {

@@ -208,6 +208,14 @@ so that the PCs of the shop do not find it.
 - **Nothing is deleted.** A product that is not in the file stays as it is.
 - **The user sees what an import does before it happens.** The preview has a `Digest`, and the import does nothing if it would be
   another one by then. It is one transaction, and before it the app keeps a copy (`backups/pos-before-import-…`, the last 5).
+- **Nothing is whole in memory.** An export reads the products or the sales in batches (`products.All`, `sales.go`), all of them in one
+  snapshot, so that what changes meanwhile is not half there. It goes to a file of `excel.Folder`, and is sent once it is
+  complete. An import reads its files row by row, several times. What it does keep in memory are the products of the shop, to find each row.
+- **An export can be divided** (`excel.Split`), and several files go in a `.zip`. Each one can be imported alone. A sale is never cut.
+- **The parts of a list are imported together,** as if they were one after the other, in the same transaction. They need the same
+  columns. A row that is in two of them is a problem that the user sees.
+- **While it runs, this PC does nothing else** (`ProgressDialog`). An export can be cancelled, and an import has to end. That is
+  for people: what protects the data are the snapshot and the transaction, because other PCs go on.
 - **Without a barcode, only the user knows** whether a row with the name of a product is that one. It is asked once for all.
 - **Excel damages barcodes.** As a number it takes the zeros from the start, which are found again by the products that there are. One such
   as `7,79E+12` lost its digits, so that row is not imported.

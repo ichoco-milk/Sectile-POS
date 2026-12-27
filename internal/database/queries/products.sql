@@ -12,9 +12,16 @@ SELECT id FROM products WHERE deleted_at IS NULL AND is_example = 0;
 -- Also the deleted ones, but not the examples, which are only in this PC.
 SELECT * FROM products WHERE is_example = 0 ORDER BY id;
 
--- name: ListCurrentProducts :many
--- Those that exist, also the examples, by name.
-SELECT * FROM products WHERE deleted_at IS NULL ORDER BY search_name, id;
+-- name: ListProductsAfter :many
+-- The next ones of those that exist, also the examples, by name.
+SELECT * FROM products
+WHERE deleted_at IS NULL AND (search_name, id) > (sqlc.arg(after_name), sqlc.arg(after_id))
+ORDER BY search_name, id
+LIMIT sqlc.arg(batch_size);
+
+-- name: CountCurrentProducts :one
+-- Those of ListProductsAfter.
+SELECT count(*) FROM products WHERE deleted_at IS NULL;
 
 -- name: ListProducts :many
 -- The newest first or, of the deleted ones, the last to be deleted. Without the + before the

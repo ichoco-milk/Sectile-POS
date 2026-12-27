@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"iter"
 	"math/big"
 	"strconv"
 	"strings"
@@ -13,7 +14,6 @@ import (
 
 	"pos/internal/events"
 	"pos/internal/products"
-	"pos/internal/sales"
 	"pos/internal/store"
 	"pos/internal/variables"
 	"pos/internal/xlsx"
@@ -29,56 +29,85 @@ const (
 	exportedAt
 )
 
-// WriteProducts writes every product, and the variables that their prices use.
-func WriteProducts(ctx context.Context, db *sql.DB, target io.Writer) error {
-	var (
-		list   []products.Product
-		set    variables.Set
-		counts map[string]int64
-	)
-	err := events.InSnapshot(ctx, db, func(queries *store.Queries) (err error) {
-		if list, err = products.ListAll(ctx, queries); err != nil {
+// WriteProducts writes every product, and the variables that their prices use. It tells whether there are several files, which go
+// in a zip. Each of them can be imported alone, or together with the others.
+//
+// The products are read and written in batches, all of them as they were at one moment.
+func WriteProducts(ctx context.Context, db *sql.DB, split Split, target io.Writer) (isZip bool, err error) {
+	if err := split.check(); err != nil {
+		return false, err
+	}
+	if split.ByMonth {
+		return false, fmt.Errorf("%w: the products have no month", ErrInvalid)
+	}
+	err = events.InSnapshot(ctx, db, func(queries *store.Queries) error {
+		set, err := variables.Load(ctx, queries)
+		if err != nil {
 			return err
 		}
-		if set, err = variables.Load(ctx, queries); err != nil {
+		counts, err := set.CountProducts(ctx, queries)
+		if err != nil {
 			return err
 		}
-		counts, err = set.CountProducts(ctx, queries)
-		return err
+		total, err := products.Count(ctx, queries)
+		if err != nil {
+			return err
+		}
+		named, listed := newNames(set)
+		next, stop := iter.Pull2(products.All(ctx, queries))
+		defer stop()
+
+		limit := split.limit()
+		names := make([]string, max(1, (total+limit-1)/limit))
+		for i := range names {
+			names[i] = fmt.Sprintf("productos %s (%s).xlsx", time.Now().Format(time.DateOnly), position(i, len(names)))
+		}
+		isZip = len(names) > 1
+		return writeFiles(target, names, func(file int, target io.Writer) error {
+			count := min(limit, total-file*limit)
+			sheet, defined := variablesPart(listed, counts)
+			return xlsx.Write(target, xlsx.Workbook{
+				Sheets: []xlsx.Sheet{{
+					Name: productsSheet,
+					Columns: []xlsx.Column{
+						barcodeAt:  {Title: barcodeTitle, Width: 20, Format: xlsx.AsText},
+						nameAt:     {Title: nameTitle, Width: 48},
+						costAt:     {Title: costTitle, Width: 18, Format: xlsx.Money},
+						priceAt:    {Title: priceTitle, Width: 18, Format: xlsx.Money},
+						quantityAt: {Title: quantityTitle, Width: 12, Format: xlsx.Integer},
+						exportedAt: {Title: exportedTitle, Width: 12, IsHidden: true},
+					},
+					RowCount: count,
+					Rows: func(yield func([]xlsx.Cell, error) bool) {
+						for i := range count {
+							product, err, isThere := next()
+							if !isThere {
+								return
+							}
+							var row []xlsx.Cell
+							if err == nil {
+								row, err = productRow(product, set, named, i+2)
+							}
+							if !yield(row, err) {
+								return
+							}
+						}
+					},
+				}, sheet},
+				Names: defined,
+			})
+		})
 	})
 	if err != nil {
-		return fmt.Errorf("read the products: %w", err)
+		return false, fmt.Errorf("export the products: %w", err)
 	}
-	named, listed := newNames(set)
-	rows := make([][]xlsx.Cell, len(list))
-	for i, product := range list {
-		if rows[i], err = productRow(product, set, named, i+2); err != nil {
-			return err
-		}
-	}
-	sheet, defined := variablesPart(listed, counts)
-	return xlsx.Write(target, xlsx.Workbook{
-		Sheets: []xlsx.Sheet{{
-			Name: productsSheet,
-			Columns: []xlsx.Column{
-				barcodeAt:  {Title: barcodeTitle, Width: 20, Format: xlsx.AsText},
-				nameAt:     {Title: nameTitle, Width: 48},
-				costAt:     {Title: costTitle, Width: 18, Format: xlsx.Money},
-				priceAt:    {Title: priceTitle, Width: 18, Format: xlsx.Money},
-				quantityAt: {Title: quantityTitle, Width: 12, Format: xlsx.Integer},
-				exportedAt: {Title: exportedTitle, Width: 12, IsHidden: true},
-			},
-			RowCount: len(rows),
-			Rows:     values(rows),
-		}, sheet},
-		Names: defined,
-	})
+	return isZip, nil
 }
 
-func values(rows [][]xlsx.Cell) func(yield func([]xlsx.Cell) bool) {
-	return func(yield func([]xlsx.Cell) bool) {
+func values(rows [][]xlsx.Cell) iter.Seq2[[]xlsx.Cell, error] {
+	return func(yield func([]xlsx.Cell, error) bool) {
 		for _, row := range rows {
-			if !yield(row) {
+			if !yield(row, nil) {
 				return
 			}
 		}
@@ -197,103 +226,4 @@ const percentDigits = 15
 func aboveOne(factor *big.Rat) string {
 	text := new(big.Rat).Sub(factor, big.NewRat(1, 1)).FloatString(percentDigits)
 	return strings.TrimSuffix(strings.TrimRight(text, "0"), ".")
-}
-
-// Period goes from one day to another, both included. They are as in "2026-12-25".
-type Period struct{ First, Last string }
-
-func (p Period) check() error {
-	for _, day := range []string{p.First, p.Last} {
-		if _, err := time.Parse(time.DateOnly, day); err != nil {
-			return fmt.Errorf("%w: a day must be a date, as in 2026-12-25, got %q", ErrInvalid, day)
-		}
-	}
-	if p.First > p.Last {
-		return fmt.Errorf("%w: the period ends before it starts", ErrInvalid)
-	}
-	return nil
-}
-
-// WriteSales writes what was sold in some days. Those that were cancelled are in their own sheet, so that adding up a whole
-// column of the others is right.
-func WriteSales(ctx context.Context, db *sql.DB, period Period, target io.Writer) error {
-	if err := period.check(); err != nil {
-		return err
-	}
-	var (
-		list  []store.ListSalesBetweenRow
-		items []store.ListItemsBetweenRow
-	)
-	err := events.InSnapshot(ctx, db, func(queries *store.Queries) (err error) {
-		if list, err = queries.ListSalesBetween(ctx, store.ListSalesBetweenParams{FirstDay: period.First, LastDay: period.Last}); err != nil {
-			return err
-		}
-		items, err = queries.ListItemsBetween(ctx, store.ListItemsBetweenParams{FirstDay: period.First, LastDay: period.Last})
-		return err
-	})
-	if err != nil {
-		return fmt.Errorf("read the sales: %w", err)
-	}
-	if len(items) >= xlsx.MaxRows {
-		return ErrTooManySales
-	}
-	var sold, cancelled, detail [][]xlsx.Cell
-	for _, sale := range list {
-		start := saleCells(sale.Day, sale.SoldAt, sale.TicketLetter, sale.TicketNumber)
-		if sale.CancelledAt != nil {
-			at := time.UnixMilli(*sale.CancelledAt)
-			cancelled = append(cancelled, append(start, money(sale.PaidCents), dateCell(at.Format(time.DateOnly)), timeCell(*sale.CancelledAt)))
-			continue
-		}
-		sold = append(sold, append(start,
-			money(sale.PaidCents), money(sale.CashCents), money(sale.TransferCents), money(sale.TotalCents-sale.PaidCents)))
-	}
-	for _, item := range items {
-		if item.CancelledAt != nil {
-			continue
-		}
-		barcode := xlsx.Cell{}
-		if item.Barcode != nil {
-			barcode = xlsx.Text(*item.Barcode)
-		}
-		detail = append(detail, append(saleCells(item.Day, item.SoldAt, item.TicketLetter, item.TicketNumber),
-			barcode, xlsx.Text(item.Name), xlsx.Number(strconv.FormatInt(item.Quantity, 10)), money(item.PriceCents), money(item.Quantity*item.PriceCents)))
-	}
-	day := []xlsx.Column{
-		{Title: "Fecha", Width: 13, Format: xlsx.Date}, {Title: "Hora", Width: 9, Format: xlsx.Time}, {Title: "Ticket", Width: 12},
-	}
-	amount := func(title string) xlsx.Column { return xlsx.Column{Title: title, Width: 18, Format: xlsx.Money} }
-	return xlsx.Write(target, xlsx.Workbook{Sheets: []xlsx.Sheet{
-		{Name: "Ventas", RowCount: len(sold), Rows: values(sold), Columns: append(day[:3:3],
-			amount("Cobrado"), amount("Efectivo"), amount("Transferencia"), amount("Descuento por redondeo"))},
-		{Name: "Detalle", RowCount: len(detail), Rows: values(detail), Columns: append(day[:3:3],
-			xlsx.Column{Title: barcodeTitle, Width: 20, Format: xlsx.AsText}, xlsx.Column{Title: "Producto", Width: 48},
-			xlsx.Column{Title: quantityTitle, Width: 12, Format: xlsx.Integer}, amount("Precio por unidad"), amount("Subtotal"))},
-		{Name: "Anuladas", RowCount: len(cancelled), Rows: values(cancelled), Columns: append(day[:3:3],
-			amount("Importe"), xlsx.Column{Title: "Anulada el", Width: 13, Format: xlsx.Date}, xlsx.Column{Title: "A las", Width: 9, Format: xlsx.Time})},
-	}})
-}
-
-func saleCells(day string, soldAt int64, letter string, number int64) []xlsx.Cell {
-	return []xlsx.Cell{dateCell(day), timeCell(soldAt), xlsx.Text(sales.FormatTicket(letter, number))}
-}
-
-func money(cents int64) xlsx.Cell { return xlsx.Number(xlsx.Cents(cents)) }
-
-// firstDay is the day 0 of Excel.
-var firstDay = time.Date(1899, 12, 30, 0, 0, 0, 0, time.UTC)
-
-func dateCell(day string) xlsx.Cell {
-	date, err := time.Parse(time.DateOnly, day)
-	if err != nil {
-		return xlsx.Text(day)
-	}
-	return xlsx.Number(strconv.Itoa(int(date.Sub(firstDay).Hours() / 24)))
-}
-
-// timeCell is a part of a day, by the clock of this PC.
-func timeCell(milliseconds int64) xlsx.Cell {
-	at := time.UnixMilli(milliseconds)
-	seconds := at.Hour()*3600 + at.Minute()*60 + at.Second()
-	return xlsx.Number(strconv.FormatFloat(float64(seconds)/(24*3600), 'f', 10, 64))
 }

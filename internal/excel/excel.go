@@ -18,8 +18,8 @@ var (
 	ErrInvalid = errors.New("invalid request")
 	// ErrChanged means that something changed since the user saw what an import does.
 	ErrChanged = errors.New("the import is not what the user saw")
-	// ErrTooManySales means that they do not fit in a sheet.
-	ErrTooManySales = errors.New("there are too many sales for a sheet")
+	// ErrPartsDiffer means that the files that were chosen together do not have the same columns.
+	ErrPartsDiffer = errors.New("the files do not have the same columns")
 )
 
 // The file is for the user, so its texts are in Spanish like those of the app. What was already saved in the PCs of the users

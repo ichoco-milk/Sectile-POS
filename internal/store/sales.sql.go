@@ -218,67 +218,6 @@ func (q *Queries) GetSale(ctx context.Context, id string) (Sale, error) {
 	return i, err
 }
 
-const listItemsBetween = `-- name: ListItemsBetween :many
-SELECT sales.ticket_letter, sales.ticket_number, sales.sold_at, sales.day, sales.cancelled_at,
-       sale_items.name, sale_items.quantity, sale_items.price_cents,
-       (SELECT barcode FROM products
-        WHERE id = coalesce((SELECT root_id FROM joined_records WHERE record_id = sale_items.product_id), sale_items.product_id)) AS barcode
-FROM sales JOIN sale_items ON sale_items.sale_id = sales.id
-WHERE day BETWEEN ?1 AND ?2
-ORDER BY day, sold_at, ticket_number, sale_items.position
-`
-
-type ListItemsBetweenParams struct {
-	FirstDay string
-	LastDay  string
-}
-
-type ListItemsBetweenRow struct {
-	TicketLetter string
-	TicketNumber int64
-	SoldAt       int64
-	Day          string
-	CancelledAt  *int64
-	Name         string
-	Quantity     int64
-	PriceCents   int64
-	Barcode      *string
-}
-
-// What was sold from one day to another, both included, in the same order. A product that was deleted still has its barcode.
-func (q *Queries) ListItemsBetween(ctx context.Context, arg ListItemsBetweenParams) ([]ListItemsBetweenRow, error) {
-	rows, err := q.db.QueryContext(ctx, listItemsBetween, arg.FirstDay, arg.LastDay)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []ListItemsBetweenRow
-	for rows.Next() {
-		var i ListItemsBetweenRow
-		if err := rows.Scan(
-			&i.TicketLetter,
-			&i.TicketNumber,
-			&i.SoldAt,
-			&i.Day,
-			&i.CancelledAt,
-			&i.Name,
-			&i.Quantity,
-			&i.PriceCents,
-			&i.Barcode,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const listPayments = `-- name: ListPayments :many
 SELECT sale_id, position, method, amount_cents, received_cents, transfer_id FROM payments WHERE sale_id = ? ORDER BY position
 `
@@ -347,23 +286,99 @@ func (q *Queries) ListSaleItems(ctx context.Context, saleID string) ([]SaleItem,
 	return items, nil
 }
 
-const listSalesBetween = `-- name: ListSalesBetween :many
+const listSaleSizesAfter = `-- name: ListSaleSizesAfter :many
+SELECT sales.day, sales.sold_at, sales.ticket_number, sales.id, sales.cancelled_at,
+       CAST((SELECT count(*) FROM sale_items WHERE sale_id = sales.id) AS INTEGER) AS item_count
+FROM sales
+WHERE (sales.day, sales.sold_at, sales.ticket_number, sales.id) > (?1, CAST(?2 AS INTEGER), CAST(?3 AS INTEGER), ?4) AND sales.day <= ?5
+ORDER BY sales.day, sales.sold_at, sales.ticket_number, sales.id
+LIMIT ?6
+`
+
+type ListSaleSizesAfterParams struct {
+	AfterDay    string
+	AfterSoldAt int64
+	AfterTicket int64
+	AfterID     string
+	LastDay     string
+	BatchSize   int64
+}
+
+type ListSaleSizesAfterRow struct {
+	Day          string
+	SoldAt       int64
+	TicketNumber int64
+	ID           string
+	CancelledAt  *int64
+	ItemCount    int64
+}
+
+// The next ones in the order in which they were made, with how many things each one sold.
+func (q *Queries) ListSaleSizesAfter(ctx context.Context, arg ListSaleSizesAfterParams) ([]ListSaleSizesAfterRow, error) {
+	rows, err := q.db.QueryContext(ctx, listSaleSizesAfter,
+		arg.AfterDay,
+		arg.AfterSoldAt,
+		arg.AfterTicket,
+		arg.AfterID,
+		arg.LastDay,
+		arg.BatchSize,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListSaleSizesAfterRow
+	for rows.Next() {
+		var i ListSaleSizesAfterRow
+		if err := rows.Scan(
+			&i.Day,
+			&i.SoldAt,
+			&i.TicketNumber,
+			&i.ID,
+			&i.CancelledAt,
+			&i.ItemCount,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listSalesAfter = `-- name: ListSalesAfter :many
 SELECT sales.id, sales.ticket_letter, sales.ticket_number, sales.sold_at, sales.day, sales.cancelled_at, sales.is_example,
-       CAST((SELECT sum(quantity * price_cents) FROM sale_items WHERE sale_id = sales.id) AS INTEGER) AS total_cents,
+       CAST((SELECT coalesce(sum(quantity * price_cents), 0) FROM sale_items WHERE sale_id = sales.id) AS INTEGER) AS total_cents,
        CAST((SELECT coalesce(sum(amount_cents), 0) FROM payments WHERE sale_id = sales.id AND method = 'cash') AS INTEGER) AS cash_cents,
        CAST((SELECT coalesce(sum(amount_cents), 0) FROM payments WHERE sale_id = sales.id AND method = 'transfer') AS INTEGER) AS transfer_cents,
        CAST((SELECT coalesce(sum(amount_cents), 0) FROM payments WHERE sale_id = sales.id) AS INTEGER) AS paid_cents
 FROM sales
-WHERE day BETWEEN ?1 AND ?2
-ORDER BY day, sold_at, ticket_number
+WHERE (sales.day, sales.sold_at, sales.ticket_number, sales.id) > (?1, CAST(?2 AS INTEGER), CAST(?3 AS INTEGER), ?4)
+  AND (sales.day, sales.sold_at, sales.ticket_number, sales.id) <= (?5, CAST(?6 AS INTEGER), CAST(?7 AS INTEGER), ?8)
+  AND (sales.cancelled_at IS NOT NULL) = CAST(?9 AS BOOLEAN)
+ORDER BY sales.day, sales.sold_at, sales.ticket_number, sales.id
+LIMIT ?10
 `
 
-type ListSalesBetweenParams struct {
-	FirstDay string
-	LastDay  string
+type ListSalesAfterParams struct {
+	AfterDay    string
+	AfterSoldAt int64
+	AfterTicket int64
+	AfterID     string
+	UntilDay    string
+	UntilSoldAt int64
+	UntilTicket int64
+	UntilID     string
+	IsCancelled bool
+	BatchSize   int64
 }
 
-type ListSalesBetweenRow struct {
+type ListSalesAfterRow struct {
 	ID            string
 	TicketLetter  string
 	TicketNumber  int64
@@ -377,16 +392,27 @@ type ListSalesBetweenRow struct {
 	PaidCents     int64
 }
 
-// Those from one day to another, both included, in the order in which they were made.
-func (q *Queries) ListSalesBetween(ctx context.Context, arg ListSalesBetweenParams) ([]ListSalesBetweenRow, error) {
-	rows, err := q.db.QueryContext(ctx, listSalesBetween, arg.FirstDay, arg.LastDay)
+// The next ones in that order until one, either those that were cancelled or the others.
+func (q *Queries) ListSalesAfter(ctx context.Context, arg ListSalesAfterParams) ([]ListSalesAfterRow, error) {
+	rows, err := q.db.QueryContext(ctx, listSalesAfter,
+		arg.AfterDay,
+		arg.AfterSoldAt,
+		arg.AfterTicket,
+		arg.AfterID,
+		arg.UntilDay,
+		arg.UntilSoldAt,
+		arg.UntilTicket,
+		arg.UntilID,
+		arg.IsCancelled,
+		arg.BatchSize,
+	)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []ListSalesBetweenRow
+	var items []ListSalesAfterRow
 	for rows.Next() {
-		var i ListSalesBetweenRow
+		var i ListSalesAfterRow
 		if err := rows.Scan(
 			&i.ID,
 			&i.TicketLetter,
@@ -466,6 +492,93 @@ func (q *Queries) ListSalesOfDay(ctx context.Context, arg ListSalesOfDayParams) 
 			&i.ItemCount,
 			&i.PaidCents,
 			&i.Methods,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listSoldItemsAfter = `-- name: ListSoldItemsAfter :many
+SELECT sales.id AS sale_id, sales.ticket_letter, sales.ticket_number, sales.sold_at, sales.day,
+       sale_items.position, sale_items.name, sale_items.quantity, sale_items.price_cents,
+       (SELECT barcode FROM products
+        WHERE id = coalesce((SELECT root_id FROM joined_records WHERE record_id = sale_items.product_id), sale_items.product_id)) AS barcode
+FROM sales JOIN sale_items ON sale_items.sale_id = sales.id
+WHERE (sales.day, sales.sold_at, sales.ticket_number, sales.id) >= (?1, CAST(?2 AS INTEGER), CAST(?3 AS INTEGER), ?4)
+  AND (sales.day, sales.sold_at, sales.ticket_number, sales.id) <= (?5, CAST(?6 AS INTEGER), CAST(?7 AS INTEGER), ?8)
+  AND (sales.id <> ?4 OR sale_items.position > ?9)
+  AND sales.cancelled_at IS NULL
+ORDER BY sales.day, sales.sold_at, sales.ticket_number, sales.id, sale_items.position
+LIMIT ?10
+`
+
+type ListSoldItemsAfterParams struct {
+	AfterDay      string
+	AfterSoldAt   int64
+	AfterTicket   int64
+	AfterID       string
+	UntilDay      string
+	UntilSoldAt   int64
+	UntilTicket   int64
+	UntilID       string
+	AfterPosition int64
+	BatchSize     int64
+}
+
+type ListSoldItemsAfterRow struct {
+	SaleID       string
+	TicketLetter string
+	TicketNumber int64
+	SoldAt       int64
+	Day          string
+	Position     int64
+	Name         string
+	Quantity     int64
+	PriceCents   int64
+	Barcode      *string
+}
+
+// The next things that the sales until one sold, in the same order, without those of the cancelled ones. After a sale come the
+// things that it still has after a position. A product that was deleted still has its barcode.
+func (q *Queries) ListSoldItemsAfter(ctx context.Context, arg ListSoldItemsAfterParams) ([]ListSoldItemsAfterRow, error) {
+	rows, err := q.db.QueryContext(ctx, listSoldItemsAfter,
+		arg.AfterDay,
+		arg.AfterSoldAt,
+		arg.AfterTicket,
+		arg.AfterID,
+		arg.UntilDay,
+		arg.UntilSoldAt,
+		arg.UntilTicket,
+		arg.UntilID,
+		arg.AfterPosition,
+		arg.BatchSize,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListSoldItemsAfterRow
+	for rows.Next() {
+		var i ListSoldItemsAfterRow
+		if err := rows.Scan(
+			&i.SaleID,
+			&i.TicketLetter,
+			&i.TicketNumber,
+			&i.SoldAt,
+			&i.Day,
+			&i.Position,
+			&i.Name,
+			&i.Quantity,
+			&i.PriceCents,
+			&i.Barcode,
 		); err != nil {
 			return nil, err
 		}

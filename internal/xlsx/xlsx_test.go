@@ -4,11 +4,35 @@ import (
 	"archive/zip"
 	"bytes"
 	"errors"
+	"iter"
 	"reflect"
 	"slices"
 	"strings"
 	"testing"
 )
+
+func open(content []byte) (*File, error) { return Open(bytes.NewReader(content), int64(len(content))) }
+
+func collect(file *File, sheet string) ([]Row, error) {
+	var rows []Row
+	for row, err := range file.Rows(sheet) {
+		if err != nil {
+			return nil, err
+		}
+		rows = append(rows, row)
+	}
+	return rows, nil
+}
+
+func rowsOf(cells ...[]Cell) iter.Seq2[[]Cell, error] {
+	return func(yield func([]Cell, error) bool) {
+		for _, row := range cells {
+			if !yield(row, nil) {
+				return
+			}
+		}
+	}
+}
 
 func pack(t *testing.T, parts map[string]string) []byte {
 	t.Helper()
@@ -45,7 +69,7 @@ func byExcel(sheet string) map[string]string {
 }
 
 func TestReadsWhatExcelWrites(t *testing.T) {
-	file, err := Open(pack(t, byExcel(
+	file, err := open(pack(t, byExcel(
 		`<row r="2"><c r="A2" t="s"><v>0</v></c><c r="B2" t="s"><v>1</v></c><c r="D2" s="3"/><c r="E2"><v>1.5E3</v></c></row>`+
 			`<row r="3" spans="1:2"/>`+
 			`<row r="5"><c r="A5" t="s"><v>2</v></c><c r="B5"><f t="shared" ref="B5:C6" si="0">A5*$A$1+Hoja2!B5+LOG10(3)+"A5"</f><v>7</v></c>`+
@@ -57,7 +81,7 @@ func TestReadsWhatExcelWrites(t *testing.T) {
 	if got := file.Sheets(); !slices.Equal(got, []string{"Hoja & 1"}) {
 		t.Errorf("sheets = %q", got)
 	}
-	rows, err := file.Rows("Hoja & 1")
+	rows, err := collect(file, "Hoja & 1")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -93,7 +117,7 @@ func TestRejectsWhatItCannotRead(t *testing.T) {
 		"old":           {append(slices.Clone(oldFile), 1, 2, 3), ErrOld},
 	}
 	for name, tt := range tests {
-		if _, err := Open(tt.content); !errors.Is(err, tt.want) {
+		if _, err := open(tt.content); !errors.Is(err, tt.want) {
 			t.Errorf("%s: err = %v, want %v", name, err, tt.want)
 		}
 	}
@@ -102,9 +126,9 @@ func TestRejectsWhatItCannotRead(t *testing.T) {
 		"a text that is not":     `<row r="1"><c r="A1" t="s"><v>99</v></c></row>`,
 		"cut":                    `<row r="1"><c`,
 	} {
-		file, err := Open(pack(t, byExcel(sheet)))
+		file, err := open(pack(t, byExcel(sheet)))
 		if err == nil {
-			_, err = file.Rows("Hoja & 1")
+			_, err = collect(file, "Hoja & 1")
 		}
 		if !errors.Is(err, ErrInvalid) {
 			t.Errorf("%s: err = %v, want %v", name, err, ErrInvalid)
@@ -114,16 +138,47 @@ func TestRejectsWhatItCannotRead(t *testing.T) {
 
 func TestASmallFileCannotFillTheMemory(t *testing.T) {
 	parts := byExcel("")
-	parts["xl/sharedStrings.xml"] = "<sst>" + strings.Repeat(" ", maxPartBytes+1) + "</sst>"
-	if _, err := Open(pack(t, parts)); !errors.Is(err, ErrTooLarge) {
+	parts["xl/sharedStrings.xml"] = "<sst>" + strings.Repeat(" ", maxTextBytes+1) + "</sst>"
+	if _, err := open(pack(t, parts)); !errors.Is(err, ErrTooLarge) {
 		t.Errorf("err = %v, want %v", err, ErrTooLarge)
 	}
-	file, err := Open(pack(t, byExcel(strings.Repeat(`<row><c><v>1</v></c></row>`, MaxReadRows+1))))
+}
+
+func TestReadsNoMoreThanWhatIsAskedFor(t *testing.T) {
+	file, err := open(pack(t, byExcel(`<row><c><v>1</v></c></row><row><c><v>2</v></c></row><row><c r="ÑÑ1"/></row>`)))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := file.Rows("Hoja & 1"); !errors.Is(err, ErrTooLarge) {
-		t.Errorf("err = %v, want %v", err, ErrTooLarge)
+	count := 0
+	for _, err := range file.Rows("Hoja & 1") {
+		if err != nil {
+			t.Fatal(err)
+		}
+		if count++; count == 2 {
+			break
+		}
+	}
+	if _, err := collect(file, "Hoja & 1"); !errors.Is(err, ErrInvalid) {
+		t.Errorf("err = %v, want that of the last row", err)
+	}
+}
+
+func TestDoesNotWriteAFileThatLacksSomething(t *testing.T) {
+	failed := errors.New("no database")
+	columns := []Column{{Title: "A", Width: 9}}
+	tests := map[string]Sheet{
+		"fewer rows": {Name: "Hoja", Columns: columns, RowCount: 2, Rows: rowsOf([]Cell{Number("1")})},
+		"an error": {Name: "Hoja", Columns: columns, RowCount: 1, Rows: func(yield func([]Cell, error) bool) {
+			yield(nil, failed)
+		}},
+	}
+	for name, sheet := range tests {
+		if err := Write(&bytes.Buffer{}, Workbook{Sheets: []Sheet{sheet}}); err == nil {
+			t.Errorf("%s: it was written", name)
+		}
+	}
+	if err := Write(&bytes.Buffer{}, Workbook{Sheets: []Sheet{tests["an error"]}}); !errors.Is(err, failed) {
+		t.Errorf("err = %v, want %v", err, failed)
 	}
 }
 
@@ -132,16 +187,16 @@ func TestReadsWhatItWrites(t *testing.T) {
 	var written bytes.Buffer
 	err := Write(&written, Workbook{Sheets: []Sheet{{
 		Name: "D'Artagnan & Cía", Columns: []Column{{Title: "A", Width: 9}, {Title: "B", Width: 9, Format: AsText}, {Title: "C", Width: 9}},
-		RowCount: 2, Rows: slices.Values(cells), Note: "nota", IsLocked: true,
+		RowCount: 2, Rows: rowsOf(cells...), Note: "nota", IsLocked: true,
 	}}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	file, err := Open(written.Bytes())
+	file, err := open(written.Bytes())
 	if err != nil {
 		t.Fatal(err)
 	}
-	rows, err := file.Rows("D'Artagnan & Cía")
+	rows, err := collect(file, "D'Artagnan & Cía")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -168,9 +223,9 @@ func TestColumnLetters(t *testing.T) {
 func FuzzOpen(f *testing.F) {
 	f.Add([]byte("PK"))
 	f.Fuzz(func(t *testing.T, content []byte) {
-		if file, err := Open(content); err == nil {
+		if file, err := open(content); err == nil {
 			for _, sheet := range file.Sheets() {
-				_, _ = file.Rows(sheet)
+				_, _ = collect(file, sheet)
 			}
 		}
 	})

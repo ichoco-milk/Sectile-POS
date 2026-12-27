@@ -48,21 +48,55 @@ func (s shop) change(id string, details products.Details) {
 func (s shop) export() []byte {
 	s.Helper()
 	var file bytes.Buffer
-	if err := WriteProducts(s.Context(), s.db, &file); err != nil {
-		s.Fatal(err)
+	if isZip, err := WriteProducts(s.Context(), s.db, Split{}, &file); err != nil || isZip {
+		s.Fatal(isZip, err)
 	}
 	return file.Bytes()
+}
+
+// list returns every product, in the order of the inventory.
+func (s shop) list() []products.Product {
+	s.Helper()
+	var list []products.Product
+	for product, err := range products.All(s.Context(), store.New(s.db)) {
+		if err != nil {
+			s.Fatal(err)
+		}
+		list = append(list, product)
+	}
+	return list
+}
+
+func partsOf(files ...[]byte) []Part {
+	var parts []Part
+	for i, file := range files {
+		parts = append(parts, Part{Name: fmt.Sprintf("%d.xlsx", i+1), Content: bytes.NewReader(file), Size: int64(len(file))})
+	}
+	return parts
+}
+
+// readSheet returns every row of a sheet.
+func (s shop) readSheet(file []byte, name string) []xlsx.Row {
+	s.Helper()
+	read, err := xlsx.Open(bytes.NewReader(file), int64(len(file)))
+	if err != nil {
+		s.Fatal(err)
+	}
+	var rows []xlsx.Row
+	for row, err := range read.Rows(name) {
+		if err != nil {
+			s.Fatal(err)
+		}
+		rows = append(rows, row)
+	}
+	return rows
 }
 
 // check compares the products, by name.
 func (s shop) check(want ...string) {
 	s.Helper()
-	list, err := products.ListAll(s.Context(), store.New(s.db))
-	if err != nil {
-		s.Fatal(err)
-	}
 	var got []string
-	for _, p := range list {
+	for _, p := range s.list() {
 		cost, price := "-", "-"
 		if p.CostCents != nil {
 			cost = xlsx.Cents(*p.CostCents)
@@ -79,7 +113,7 @@ func (s shop) check(want ...string) {
 
 func (s shop) preview(file []byte, choices Choices) Plan {
 	s.Helper()
-	plan, err := Preview(s.Context(), s.db, file, choices)
+	plan, err := Preview(s.Context(), s.db, partsOf(file), choices)
 	if err != nil {
 		s.Fatal(err)
 	}
@@ -90,7 +124,7 @@ func (s shop) run(file []byte, choices Choices) Plan {
 	s.Helper()
 	plan := s.preview(file, choices)
 	copies := 0
-	if _, err := Import(s.Context(), s.db, file, choices, plan.Digest, func() error { copies++; return nil }); err != nil {
+	if _, err := Import(s.Context(), s.db, partsOf(file), choices, plan.Digest, func() error { copies++; return nil }); err != nil {
 		s.Fatal(err)
 	}
 	if copies != 1 {
@@ -128,18 +162,14 @@ type sheet map[string]xlsx.Cell
 // edit changes some cells of the products, as Excel would.
 func (s shop) edit(file []byte, changes sheet) []byte {
 	s.Helper()
-	read, err := xlsx.Open(file)
+	read, err := xlsx.Open(bytes.NewReader(file), int64(len(file)))
 	if err != nil {
 		s.Fatal(err)
 	}
 	var sheets []xlsx.Sheet
 	for _, name := range read.Sheets() {
-		rows, err := read.Rows(name)
-		if err != nil {
-			s.Fatal(err)
-		}
 		var cells [][]xlsx.Cell
-		for _, row := range rows {
+		for _, row := range s.readSheet(file, name) {
 			for len(cells) < row.Number {
 				cells = append(cells, make([]xlsx.Cell, 6))
 			}
@@ -225,10 +255,6 @@ func TestAnExportedFileChangesNothing(t *testing.T) {
 	s.add("Birome", "0012", "50% - COMBO")
 	s.add("Café", "", "1500")
 	id := s.add("Dulce", "", "LAPICES + 100")
-	list, err := products.ListAll(t.Context(), store.New(s.db))
-	if err != nil || list[3].ID != id {
-		t.Fatal(list, err)
-	}
 	if _, err := s.db.Exec("UPDATE products SET cost_cents = NULL, formula = NULL WHERE id = ?", id); err != nil {
 		t.Fatal(err)
 	}
@@ -280,8 +306,7 @@ func TestSortingAndDeletingRowsTouchesNothingElse(t *testing.T) {
 	s.add("Birome", "2", "IVA")
 	s.add("Café", "3", "1500")
 	file := s.export()
-	read, _ := xlsx.Open(file)
-	rows, _ := read.Rows(productsSheet)
+	rows := s.readSheet(file, productsSheet)
 	// The second product goes to the first row, with its formula moved as Excel does, and the others are not there.
 	plan := s.preview(s.edit(file, sheet{
 		"A2": xlsx.Text("2"), "B2": xlsx.Text("Birome"), "D2": xlsx.Formula(xlsx.Move(rows[2].Column(priceAt).Formula, 0, -1), "1210"),
@@ -298,8 +323,7 @@ func TestACopiedRowIsAnotherProduct(t *testing.T) {
 	s := newShop(t)
 	s.add("Agua", "1", "LAPICES")
 	file := s.export()
-	read, _ := xlsx.Open(file)
-	rows, _ := read.Rows(productsSheet)
+	rows := s.readSheet(file, productsSheet)
 	hidden := xlsx.Text(rows[1].Column(exportedAt).Text)
 	// The copy went first.
 	s.run(s.edit(file, sheet{
@@ -396,7 +420,7 @@ func TestSameNames(t *testing.T) {
 		s := newShop(t)
 		s.add("Agua", "", "900")
 		s.run(s.foreign(texts("Nombre", "Precio", "Código"), []xlsx.Cell{xlsx.Text("agua"), xlsx.Number("1500"), xlsx.Text("55")}), Choices{SameNames: answer})
-		list, _ := products.ListAll(t.Context(), store.New(s.db))
+		list := s.list()
 		var got []string
 		for _, p := range list {
 			got = append(got, p.Barcode)
@@ -417,7 +441,7 @@ func TestAnImportIsAllOrNothing(t *testing.T) {
 	plan := s.preview(file, Choices{})
 
 	failed := errors.New("no room")
-	if _, err := Import(t.Context(), s.db, file, Choices{}, plan.Digest, func() error { return failed }); !errors.Is(err, failed) {
+	if _, err := Import(t.Context(), s.db, partsOf(file), Choices{}, plan.Digest, func() error { return failed }); !errors.Is(err, failed) {
 		t.Errorf("err = %v, want that of the copy", err)
 	}
 	s.check("Agua||1000|LAPICES=1300|10")
@@ -428,7 +452,7 @@ func TestAnImportIsAllOrNothing(t *testing.T) {
 		t.Error("a sale changes the digest")
 	}
 	s.change(id, products.Details{Price: &products.Price{CostCents: new(int64(300_000)), Formula: "LAPICES"}})
-	if _, err := Import(t.Context(), s.db, file, Choices{}, plan.Digest, func() error { return nil }); !errors.Is(err, ErrChanged) {
+	if _, err := Import(t.Context(), s.db, partsOf(file), Choices{}, plan.Digest, func() error { return nil }); !errors.Is(err, ErrChanged) {
 		t.Errorf("err = %v, want %v", err, ErrChanged)
 	}
 	s.check("Agua||3000|LAPICES=3900|9")

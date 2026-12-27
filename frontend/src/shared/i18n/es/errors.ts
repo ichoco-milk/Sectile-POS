@@ -30,9 +30,11 @@ export const errors: Record<ApiError['code'], string> = {
   device_not_copied:
     'La otra PC no pudo guardar una copia de sus datos, así que no cambió nada. Fijate si tiene lugar en el disco',
   disk_full: 'No queda lugar en el disco de esta PC. Borrá algo que no uses y probá de nuevo',
+  excel_gone: 'Hay que elegir los archivos de nuevo',
   excel_invalid: 'No pudimos leer ese archivo. Tiene que ser un Excel (.xlsx). Si lo tenés abierto, guardalo y probá de nuevo',
   excel_old: 'Es un Excel de los de antes (.xls) o tiene contraseña. Abrilo y guardalo como Libro de Excel (.xlsx), sin contraseña',
-  excel_too_large: 'Ese archivo es demasiado grande. Dejale solo la hoja con los productos, o partilo en dos',
+  excel_parts_differ: 'Esos archivos no tienen las mismas columnas. Elegí solo las partes de una misma lista',
+  excel_too_large: 'Es demasiado para importar de una vez. Se puede hasta 200.000 filas y 50 MB por archivo. Importá una parte y después el resto',
   folder_not_found: 'No se encontró la carpeta',
   folder_not_writable: 'No se pudo escribir en la carpeta',
   import_changed: 'Algo cambió en el POS mientras mirabas. Revisá de nuevo lo que se va a importar',
