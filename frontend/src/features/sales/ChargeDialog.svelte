@@ -125,6 +125,7 @@
     </dl>
     <Choice
       label={t.method}
+      quickLabel={t.otherMethod}
       options={[
         { value: PaymentMethodCash, label: i18n.t.payments.methods.cash, digit: '7' },
         { value: PaymentMethodTransfer, label: i18n.t.payments.methods.transfer, digit: '9' },

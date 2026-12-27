@@ -18,17 +18,28 @@ tasks:
 
   build:dev:
     internal: true
-    deps: [install]
+    deps: [install, build:resources]
     cmds:
       - go build -buildvcs=false -o {{.BIN}} .
 
   build:production:
     internal: true
-    deps: [build:frontend]
+    deps: [build:frontend, build:resources]
     cmds:
-      - cmd: wails3 generate syso -arch {{ARCH}} -icon build/windows/icon.ico -manifest build/windows/wails.exe.manifest -info build/windows/info.json -out wails_windows_{{ARCH}}.syso
-        platforms: [windows]
       - go build -tags production -trimpath -buildvcs=false -ldflags="-w -s{{if eq OS "windows"}} -H windowsgui{{end}}" -o {{.BIN}} .
+
+  # The icon and the name that Windows shows, which go build puts in the .exe.
+  build:resources:
+    internal: true
+    platforms: [windows]
+    sources:
+      - build/windows/icon.ico
+      - build/windows/wails.exe.manifest
+      - build/windows/info.json
+    generates:
+      - wails_windows_{{ARCH}}.syso
+    cmds:
+      - wails3 generate syso -arch {{ARCH}} -icon build/windows/icon.ico -manifest build/windows/wails.exe.manifest -info build/windows/info.json -out wails_windows_{{ARCH}}.syso
 
   build:installer:
     summary: Builds bin/pos-installer.exe, which installs the app in other PCs (needs NSIS)
@@ -38,6 +49,14 @@ tasks:
       - wails3 generate webview2bootstrapper -dir bin
       # Where `winget install NSIS.NSIS` leaves it.
       - '"C:/Program Files (x86)/NSIS/makensis.exe" -V2 build/windows/installer.nsi'
+
+  release:
+    summary: Builds what goes in a release of GitHub, with its version, as in `wails3 task release VERSION=1.0.0`
+    requires:
+      vars: [VERSION]
+    cmds:
+      - go run ./build/version {{.VERSION}}
+      - task: build:installer
 
   build:server:
     summary: Builds the same app without a window, served on localhost for browser tests

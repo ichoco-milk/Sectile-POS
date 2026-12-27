@@ -4,6 +4,7 @@
   import type { FormulaAnalysis, Variable } from '$contract'
   import { i18n } from '$shared/i18n/i18n.svelte'
   import { actionKeys } from '$shared/keyboard/actions'
+  import { isBackKey } from '$shared/keyboard/keys'
   import type { PlaceDigit } from '$shared/keyboard/keys'
   import { register } from '$shared/keyboard/shortcuts'
   import Field, { boxClass } from '$shared/ui/Field.svelte'
@@ -147,7 +148,7 @@
       // With nothing left to complete, the key does what it always does.
       if (suggestions[active].name === word.text) return
       void choose(suggestions[active].name)
-    } else if (event.key === 'Escape' && showsList) {
+    } else if (isBackKey(event) && showsList) {
       // Otherwise it would also leave the screen.
       event.stopPropagation()
       list = 'closed'
@@ -241,7 +242,7 @@
         role="listbox"
         aria-label={t.title}
         hidden={!showsList}
-        class="absolute inset-x-0 top-full z-10 mt-2 max-h-56 overflow-y-auto rounded border border-line bg-surface py-1 shadow-lg"
+        class="absolute inset-x-0 top-full z-10 mt-2 max-h-56 overflow-y-auto rounded border border-line bg-raised py-1 shadow-lg"
       >
         {#each suggestions as { name, hint }, index (name)}
           <!-- The focus stays in the text box, which handles the keys. -->

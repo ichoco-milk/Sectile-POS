@@ -91,19 +91,21 @@
         {#if invoice.status === InvoiceStatusAuthorized}
           <Button
             primary={invoice.needs !== InvoiceNeedCredit}
+            action={invoice.needs !== InvoiceNeedCredit ? 'quick' : undefined}
+            digit={invoice.needs === InvoiceNeedCredit ? '5' : undefined}
             Icon={Printer}
             label={t.print}
             onclick={() => window.print()}
           />
         {/if}
         {#if invoice.needs === InvoiceNeedCredit}
-          <Button primary Icon={FileCheck} label={t.makeCredit} onclick={() => creditDialog?.open()} />
+          <Button primary action="quick" Icon={FileCheck} label={t.makeCredit} onclick={() => creditDialog?.open()} />
         {/if}
         {#if invoice.canDiscard}
           <Button danger Icon={Trash2} action="remove" label={t.discard} onclick={() => discardDialog.open()} />
         {/if}
         {#if !isFromSale && invoice.ticket}
-          <Button label={t.seeSale} href={hrefTo(paths.sale, { sale: invoice.saleId })} />
+          <Button digit="2" label={t.seeSale} href={hrefTo(paths.sale, { sale: invoice.saleId })} />
         {/if}
       </div>
       {#if invoice.status === InvoiceStatusAuthorized}<InvoicePaper {invoice} />{/if}

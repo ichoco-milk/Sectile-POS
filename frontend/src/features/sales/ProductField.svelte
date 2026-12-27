@@ -6,6 +6,7 @@
   import { errorText } from '$shared/i18n/errorText'
   import { i18n } from '$shared/i18n/i18n.svelte'
   import { actionKeys } from '$shared/keyboard/actions'
+  import { isBackKey } from '$shared/keyboard/keys'
   import { SCANNER_GAP_MS } from '$shared/keyboard/scanner'
   import { focusField, register } from '$shared/keyboard/shortcuts'
   import { boxClass } from '$shared/ui/Field.svelte'
@@ -102,6 +103,12 @@
   }
 
   let step: number | undefined
+  let writtenAt = -Infinity
+
+  /** The / of the link of a QR comes as soon as the rest of it. */
+  function isScanning({ timeStamp }: KeyboardEvent) {
+    return timeStamp - writtenAt < SCANNER_GAP_MS
+  }
 
   function onkeydown(event: KeyboardEvent) {
     // What comes this soon after a + or a - is the rest of a scan.
@@ -114,9 +121,10 @@
       else step = window.setTimeout(onstep, SCANNER_GAP_MS, units)
     } else if (showsList && products.length > 0 && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
       active = (active + (event.key === 'ArrowDown' ? 1 : -1) + products.length) % products.length
-    } else if (text !== '' && event.key === 'Escape') {
+    } else if (text !== '' && isBackKey(event) && !isScanning(event)) {
       text = ''
     } else {
+      writtenAt = event.timeStamp
       return
     }
     // Otherwise the same key would also act on the screen.
@@ -160,6 +168,7 @@
       aria-expanded={showsList}
       aria-controls={listId}
       aria-activedescendant={showsList && products.length > 0 ? optionId(active) : undefined}
+      data-leaves-quick={text === '' || undefined}
       bind:value={text}
       onfocus={() => (focused = true)}
       onblur={() => (focused = false)}
@@ -172,7 +181,7 @@
   </label>
   <div
     hidden={!showsList}
-    class="absolute inset-x-0 top-full z-10 mt-1 max-h-72 overflow-y-auto rounded-md border border-line bg-surface py-1 shadow-lg"
+    class="absolute inset-x-0 top-full z-10 mt-1 max-h-72 overflow-y-auto rounded-md border border-line bg-raised py-1 shadow-lg"
   >
     {#if error}
       <p role="alert" class="px-3 py-2 font-semibold text-danger">{errorText(error)}</p>

@@ -2,10 +2,13 @@
   import { Copy, RefreshCw, Trash2 } from '@lucide/svelte'
   import { i18n } from '$shared/i18n/i18n.svelte'
   import { scrollArea } from '$shared/keyboard/arrows'
+  import type { PlaceDigit } from '$shared/keyboard/keys'
+  import { clickShortcut } from '$shared/keyboard/shortcuts'
   import { hrefTo, paths } from '$shared/routing/paths'
   import Button from '$shared/ui/Button.svelte'
   import Choice from '$shared/ui/Choice.svelte'
   import ConfirmDialog from '$shared/ui/ConfirmDialog.svelte'
+  import KeyBadge from '$shared/ui/KeyBadge.svelte'
   import ErrorMessage from '$shared/ui/ErrorMessage.svelte'
   import Screen from '$shared/ui/Screen.svelte'
   import { clearLogs, getLogs, type LogFilter } from './api'
@@ -14,10 +17,10 @@
 
   const t = $derived(i18n.t.logs)
 
-  const sourceOptions: { value: LogFilter['source']; label: string }[] = $derived([
-    { value: 'all', label: t.sources.all },
-    { value: 'frontend', label: t.sources.frontend },
-    { value: 'backend', label: t.sources.backend },
+  const sourceOptions: { value: LogFilter['source']; label: string; digit: PlaceDigit }[] = $derived([
+    { value: 'all', label: t.sources.all, digit: '1' },
+    { value: 'frontend', label: t.sources.frontend, digit: '3' },
+    { value: 'backend', label: t.sources.backend, digit: '5' },
   ])
 
   const filter: LogFilter = $state({ source: 'all', onlyErrors: false })
@@ -68,7 +71,14 @@
   <div class="flex flex-wrap items-center gap-x-6 gap-y-3">
     <Choice label={t.source} options={sourceOptions} bind:value={filter.source} onchange={refresh} />
     <label class="flex items-center gap-2 py-2 font-semibold">
-      <input type="checkbox" class="size-5 accent-primary" bind:checked={filter.onlyErrors} onchange={refresh} />
+      <KeyBadge keys={['7']} />
+      <input
+        type="checkbox"
+        class="size-5 accent-primary"
+        bind:checked={filter.onlyErrors}
+        onchange={refresh}
+        {@attach clickShortcut(['7'], t.onlyErrors)}
+      />
       {t.onlyErrors}
     </label>
     <span role="status" class="ml-auto text-sm text-ink-muted">{copyResult && t[copyResult]}</span>

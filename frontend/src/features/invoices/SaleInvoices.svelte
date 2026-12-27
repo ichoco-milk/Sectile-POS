@@ -8,6 +8,7 @@
     type InvoiceSummary,
   } from '$contract'
   import { i18n } from '$shared/i18n/i18n.svelte'
+  import { moveFocus } from '$shared/keyboard/arrows'
   import { route } from '$shared/routing/route.svelte'
   import Button from '$shared/ui/Button.svelte'
   import { getOverview, getSaleInvoices } from './api'
@@ -76,7 +77,7 @@
 </script>
 
 {#if invoices.length > 0 || canInvoice}
-  <section class="flex flex-col gap-3" aria-label={t.title}>
+  <section class="flex flex-col gap-3" aria-label={t.title} {@attach moveFocus('moveInList', i18n.t.keyboard.move)}>
     {#each invoices as invoice (invoice.id)}
       <InvoiceRow {invoice} from="sale" />
     {/each}
@@ -84,13 +85,14 @@
       {#if canInvoice}
         <Button
           primary
+          action="quick"
           Icon={FileCheck}
           label={invoices.length > 0 ? t.makeAgain : t.make}
           onclick={() => customerDialog.open()}
         />
       {/if}
       {#if toCredit}
-        <Button primary Icon={FileCheck} label={t.makeCredit} onclick={() => creditDialog?.open()} />
+        <Button primary action="quick" Icon={FileCheck} label={t.makeCredit} onclick={() => creditDialog?.open()} />
       {/if}
     </div>
   </section>

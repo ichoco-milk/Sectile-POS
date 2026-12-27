@@ -34,10 +34,6 @@
     i18n.language = languageOptions[(languageIndex + 1) % languageOptions.length].value
   }
 
-  function toggleTheme() {
-    theme.current = theme.current === 'light' ? 'dark' : 'light'
-  }
-
   const developerOptions: KeypadOption[] = $derived([
     { digits: ['1'], label: t.logs, Icon: ScrollText, tone: 'slate', href: hrefTo(paths.logs) },
     { digits: ['2'], label: t.addExamples, Icon: PackagePlus, tone: 'amber', onclick: () => addDialog.open() },
@@ -57,10 +53,10 @@
     {
       digits: ['8'],
       label: t.theme,
-      value: t.themes[theme.current],
+      value: theme.isAutomatic ? t.automaticTheme(t.themes[theme.current]) : t.themes[theme.current],
       Icon: theme.current === 'light' ? Sun : Moon,
       tone: 'amber',
-      onclick: toggleTheme,
+      onclick: theme.next,
     },
     {
       digits: ['9'],

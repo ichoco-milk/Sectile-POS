@@ -216,10 +216,12 @@ export const ErrorCodePointTaken = "point_taken";
 export const ErrorCodeSaleCancelled = "sale_cancelled";
 export const ErrorCodeSaleExists = "sale_exists";
 export const ErrorCodeTransferUsed = "transfer_used";
+export const ErrorCodeUpdateFailed = "update_failed";
+export const ErrorCodeUpdateRefused = "update_refused";
 export const ErrorCodeVariableCycle = "variable_cycle";
 export const ErrorCodeVATUnknown = "vat_unknown";
 export const ErrorCodeVersionsDiffer = "versions_differ";
-export type ErrorCode = typeof ErrorCodeAddressInvalid | typeof ErrorCodeAlreadySettled | typeof ErrorCodeArcaCertificate | typeof ErrorCodeArcaClock | typeof ErrorCodeArcaLoggedIn | typeof ErrorCodeArcaNotLinked | typeof ErrorCodeArcaOffline | typeof ErrorCodeArcaRefused | typeof ErrorCodeArcaUnavailable | typeof ErrorCodeBarcodeTaken | typeof ErrorCodeCertificateInvalid | typeof ErrorCodeCertificateOther | typeof ErrorCodeCodeExpired | typeof ErrorCodeCodeWrong | typeof ErrorCodeCopyNewer | typeof ErrorCodeCopyUnusable | typeof ErrorCodeCustomerUnidentified | typeof ErrorCodeDatabaseDamaged | typeof ErrorCodeDatabaseUnavailable | typeof ErrorCodeDeviceBusy | typeof ErrorCodeDeviceLocked | typeof ErrorCodeDeviceNotCopied | typeof ErrorCodeDeviceNotFound | typeof ErrorCodeDeviceNotReady | typeof ErrorCodeDiskFull | typeof ErrorCodeFolderNotFound | typeof ErrorCodeFolderNotWritable | typeof ErrorCodeInternal | typeof ErrorCodeInternetUnavailable | typeof ErrorCodeInvalidRequest | typeof ErrorCodeInvoiceEmpty | typeof ErrorCodeInvoiceNotReady | typeof ErrorCodeInvoiceSent | typeof ErrorCodeLimitReached | typeof ErrorCodeLogsUnavailable | typeof ErrorCodeMercadoPagoUnavailable | typeof ErrorCodeMercadoPagoToken | typeof ErrorCodeMercadoPagoOffline | typeof ErrorCodeMercadoPagoNotConnected | typeof ErrorCodeNameTaken | typeof ErrorCodeNotFound | typeof ErrorCodeOtherNetwork | typeof ErrorCodePointTaken | typeof ErrorCodeSaleCancelled | typeof ErrorCodeSaleExists | typeof ErrorCodeTransferUsed | typeof ErrorCodeVariableCycle | typeof ErrorCodeVATUnknown | typeof ErrorCodeVersionsDiffer;
+export type ErrorCode = typeof ErrorCodeAddressInvalid | typeof ErrorCodeAlreadySettled | typeof ErrorCodeArcaCertificate | typeof ErrorCodeArcaClock | typeof ErrorCodeArcaLoggedIn | typeof ErrorCodeArcaNotLinked | typeof ErrorCodeArcaOffline | typeof ErrorCodeArcaRefused | typeof ErrorCodeArcaUnavailable | typeof ErrorCodeBarcodeTaken | typeof ErrorCodeCertificateInvalid | typeof ErrorCodeCertificateOther | typeof ErrorCodeCodeExpired | typeof ErrorCodeCodeWrong | typeof ErrorCodeCopyNewer | typeof ErrorCodeCopyUnusable | typeof ErrorCodeCustomerUnidentified | typeof ErrorCodeDatabaseDamaged | typeof ErrorCodeDatabaseUnavailable | typeof ErrorCodeDeviceBusy | typeof ErrorCodeDeviceLocked | typeof ErrorCodeDeviceNotCopied | typeof ErrorCodeDeviceNotFound | typeof ErrorCodeDeviceNotReady | typeof ErrorCodeDiskFull | typeof ErrorCodeFolderNotFound | typeof ErrorCodeFolderNotWritable | typeof ErrorCodeInternal | typeof ErrorCodeInternetUnavailable | typeof ErrorCodeInvalidRequest | typeof ErrorCodeInvoiceEmpty | typeof ErrorCodeInvoiceNotReady | typeof ErrorCodeInvoiceSent | typeof ErrorCodeLimitReached | typeof ErrorCodeLogsUnavailable | typeof ErrorCodeMercadoPagoUnavailable | typeof ErrorCodeMercadoPagoToken | typeof ErrorCodeMercadoPagoOffline | typeof ErrorCodeMercadoPagoNotConnected | typeof ErrorCodeNameTaken | typeof ErrorCodeNotFound | typeof ErrorCodeOtherNetwork | typeof ErrorCodePointTaken | typeof ErrorCodeSaleCancelled | typeof ErrorCodeSaleExists | typeof ErrorCodeTransferUsed | typeof ErrorCodeUpdateFailed | typeof ErrorCodeUpdateRefused | typeof ErrorCodeVariableCycle | typeof ErrorCodeVATUnknown | typeof ErrorCodeVersionsDiffer;
 /**
  * ErrorResponse is the body of every response that is not a success.
  */
@@ -1416,6 +1418,30 @@ export interface Payment {
    * TransferID is that of the transfer that the app saw arrive. It is null if it saw none.
    */
   transferId: string | null;
+}
+
+//////////
+// source: updates.go
+
+export interface UpdateResponse {
+  /**
+   * Update is null if there is none, or if it could not be checked.
+   */
+  update: Update | null;
+}
+/**
+ * Update is a version of the app that is newer than the one that is running.
+ */
+export interface Update {
+  version: string;
+  /**
+   * PageURL is where its changes are.
+   */
+  pageUrl: string;
+  /**
+   * CanInstall is false if the user has to download it from there, as with the portable version.
+   */
+  canInstall: boolean;
 }
 
 //////////

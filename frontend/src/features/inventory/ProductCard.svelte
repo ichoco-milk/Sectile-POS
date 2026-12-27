@@ -48,7 +48,7 @@
       <span class="mt-auto text-sm font-semibold text-danger">{t.withoutPrice}</span>
     {:else}
       <span
-        class={['mt-auto font-semibold tabular-nums', profit > 0 && 'text-accent', profit < 0 && 'text-danger']}
+        class={['mt-auto font-semibold tabular-nums', profit < 0 && 'text-danger']}
         title={profit < 0 ? t.lossOf(formatMoney(-profit)) : undefined}
       >
         {formatMoney(product.priceCents)}
@@ -58,7 +58,7 @@
   <span
     class={[
       'absolute top-2 left-2 rounded-md bg-surface px-2 py-0.5 text-sm font-bold tabular-nums shadow-card',
-      product.quantity <= 0 && 'text-danger',
+      product.quantity <= 0 && 'text-warning',
     ]}
   >
     <span aria-hidden="true">x{product.quantity.toLocaleString(i18n.language)}</span>

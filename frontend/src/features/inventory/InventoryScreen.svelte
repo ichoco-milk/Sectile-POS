@@ -1,17 +1,19 @@
 <script lang="ts">
-  import { ArchiveRestore, Plus, Trash2 } from '@lucide/svelte'
+  import { ArchiveRestore, PackagePlus, Plus, Trash2 } from '@lucide/svelte'
   import type { Product } from '$contract'
   import { network } from '$features/devices'
   import { i18n } from '$shared/i18n/i18n.svelte'
+  import { onScan } from '$shared/keyboard/scanner'
   import { hrefTo, paths } from '$shared/routing/paths'
   import { route } from '$shared/routing/route.svelte'
   import Button from '$shared/ui/Button.svelte'
   import ConfirmDialog from '$shared/ui/ConfirmDialog.svelte'
-  import { deleteProduct, getProducts } from './api'
+  import { deleteProduct, getProducts, getProductsByBarcode } from './api'
   import { looksLikeBarcode } from './barcodeSearch.svelte'
   import ProductCard from './ProductCard.svelte'
   import ProductList from './ProductList.svelte'
   import { ProductPages } from './productPages.svelte'
+  import StockDialog from './StockDialog.svelte'
 
   const t = $derived(i18n.t.inventory)
 
@@ -22,6 +24,25 @@
   let toDelete = $state.raw<Product>()
   let deleteDialog: ConfirmDialog
   let list: ProductList
+  let stockDialog: StockDialog
+
+  /** Opens what was scanned, or the form to add it. */
+  async function openBarcode(scanned: string) {
+    let href: string
+    try {
+      const { barcode, products } = await getProductsByBarcode(scanned)
+      if (products.length === 0) href = hrefTo(paths.product, { ...place, barcode })
+      else if (products.length === 1) href = hrefTo(paths.product, { ...place, product: products[0].id })
+      // Two PCs used it for different products, and the user has to see them.
+      else href = hrefTo(paths.inventory, { search: barcode })
+    } catch {
+      // The search says what happens.
+      href = hrefTo(paths.inventory, { search: scanned })
+    }
+    location.hash = href
+  }
+
+  $effect(() => onScan((barcode) => void openBarcode(barcode), { inDialogs: false }))
 
   function emptyText(search: string) {
     if (!search) return t.empty
@@ -52,6 +73,14 @@
     <Button iconOnly="right" Icon={Plus} action="add" label={t.add} href={hrefTo(paths.product, place)} />
     <Button
       iconOnly="right"
+      Icon={PackagePlus}
+      action="quick"
+      label={t.addStock}
+      disabled={!pages.selected}
+      onclick={() => pages.selected && stockDialog.open(pages.selected.id, pages.selected.name)}
+    />
+    <Button
+      iconOnly="right"
       Icon={Trash2}
       danger
       action="remove"
@@ -78,6 +107,8 @@
     />
   {/snippet}
 </ProductList>
+
+<StockDialog bind:this={stockDialog} onsaved={() => list.refresh()} />
 
 <ConfirmDialog
   bind:this={deleteDialog}

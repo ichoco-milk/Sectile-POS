@@ -12,6 +12,7 @@ import { payments } from './payments'
 import { review } from './review'
 import { sales } from './sales'
 import { settings } from './settings'
+import { updates } from './updates'
 import { variables } from './variables'
 import { window } from './window'
 
@@ -31,6 +32,7 @@ export const es = {
   review,
   sales,
   settings,
+  updates,
   variables,
   window,
 }

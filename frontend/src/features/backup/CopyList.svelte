@@ -23,7 +23,7 @@
         <button
           type="button"
           onclick={() => onchoose(copy)}
-          class="flex w-full items-center gap-4 rounded-xl bg-surface px-4 py-3 text-left shadow-card hover:ring-2 hover:ring-line"
+          class="flex w-full items-center gap-4 rounded-xl bg-surface px-4 py-3 text-left shadow-card outline-none hover:ring-2 hover:ring-line focus:ring-4 focus:ring-focus"
         >
           <span class="font-semibold tabular-nums">{formatMoment(copy.madeAt)}</span>
           <span class="min-w-0 flex-1 truncate text-ink-muted">{copy.pc}</span>

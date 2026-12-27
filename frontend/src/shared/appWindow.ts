@@ -16,6 +16,7 @@ export const appWindow = {
   toggleMaximized: () => Window.ToggleMaximise(),
   isMaximized: () => Window.IsMaximised(),
   close: () => Window.Close(),
+  setTitle: (title: string) => Window.SetTitle(title),
 }
 
 /** Asks for a folder with the dialog of Windows. It returns nothing if the user closes it. */

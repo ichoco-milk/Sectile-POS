@@ -15,6 +15,7 @@ import (
 	"pos/internal/network"
 	"pos/internal/payments"
 	"pos/internal/products"
+	"pos/internal/updates"
 )
 
 // Dependencies are what the routes need from the rest of the app.
@@ -29,6 +30,7 @@ type Dependencies struct {
 	Invoices       *invoices.Office
 	Network        *network.Node
 	Transfers      *payments.Transfers
+	Updates        *updates.Updater
 }
 
 // NewHandler returns the handler for every /api/ route.
@@ -116,6 +118,9 @@ func NewHandler(deps Dependencies) http.Handler {
 	mux.Handle("POST /api/network/merge/variables/{id}/join", withMerge(deps.Logger, deps.Network, handleJoinVariables(deps.Logger)))
 	handleDB("PUT /api/network/devices/{id}", handleRenameDevice(deps.Logger))
 	handleDB("DELETE /api/network/devices/{id}", handleRemoveDevice(deps.Logger, deps.Network))
+	// These ones wait for GitHub, and the last one also for the user.
+	mux.Handle("GET /api/update", handleGetUpdate(deps.Updates))
+	mux.Handle("POST /api/update", handleInstallUpdate(deps.Logger, deps.Updates))
 	mux.Handle("GET /api/logs", handleGetLogs(deps.Logger, deps.Logs))
 	mux.Handle("POST /api/logs", handleReportErrors(deps.FrontendLogger))
 	mux.Handle("DELETE /api/logs", handleClearLogs(deps.Logger, deps.Logs))

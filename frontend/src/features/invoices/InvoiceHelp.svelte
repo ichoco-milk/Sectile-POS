@@ -14,7 +14,7 @@
   let dialog: Dialog
 </script>
 
-<Button iconOnly="right" Icon={CircleQuestionMark} label={t.open} onclick={() => dialog.open()} />
+<Button iconOnly="right" Icon={CircleQuestionMark} action="explain" label={t.open} onclick={() => dialog.open()} />
 
 <Dialog bind:this={dialog} title={t.title}>
   <div class="-mx-2 flex max-h-[60vh] flex-col gap-5 overflow-y-auto px-2" {@attach scrollArea(i18n.t.keyboard.move)}>

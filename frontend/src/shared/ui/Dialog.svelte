@@ -37,7 +37,7 @@
   {onclose}
   closedby={isBusy ? 'none' : 'closerequest'}
   aria-labelledby={id}
-  class="m-auto w-full max-w-md rounded-xl bg-surface p-6 shadow-card text-ink backdrop:bg-black/50"
+  class="m-auto w-full max-w-md rounded-xl bg-raised p-6 shadow-card text-ink backdrop:bg-black/50"
 >
   <h2 {id} class="mb-2 text-xl font-bold wrap-anywhere">{title}</h2>
   {@render children()}

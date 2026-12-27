@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"embed"
+	"encoding/json"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -26,9 +27,11 @@ import (
 	"pos/internal/network"
 	"pos/internal/payments"
 	"pos/internal/rebuild"
+	"pos/internal/updates"
 )
 
 const (
+	appName = "Sectile POS"
 	// databaseOpenTimeout leaves time to copy and migrate a large file on a slow disk. If it ran
 	// out, the requests that try again after it would never have enough.
 	databaseOpenTimeout = 2 * time.Minute
@@ -37,6 +40,11 @@ const (
 
 //go:embed all:frontend/dist
 var assets embed.FS
+
+// versionInfo is what Windows shows of the program, so there is only one place with the version.
+//
+//go:embed build/windows/info.json
+var versionInfo []byte
 
 func main() {
 	if len(os.Args) == 2 && os.Args[1] == network.OpenFirewallCommand {
@@ -100,6 +108,11 @@ func run(dir string, logs *applog.Log) error {
 		slog.Error("token of Mercado Pago not read", "error", err)
 	}
 
+	updater, err := newUpdater(backendLogger)
+	if err != nil {
+		return fmt.Errorf("prepare the updates: %w", err)
+	}
+
 	apiHandler := api.NewHandler(api.Dependencies{
 		Logger:         backendLogger,
 		FrontendLogger: logger.With(applog.SourceKey, applog.SourceFrontend),
@@ -110,10 +123,11 @@ func run(dir string, logs *applog.Log) error {
 		Invoices:       office,
 		Network:        node,
 		Transfers:      transfers,
+		Updates:        updater,
 	})
 
 	app := application.New(application.Options{
-		Name:   "POS",
+		Name:   appName,
 		Logger: backendLogger,
 		// Opening the app again shows the window that there is. Two of them would write the
 		// same log, which Windows cannot rotate while another process has it open.
@@ -146,19 +160,29 @@ func run(dir string, logs *applog.Log) error {
 	defer rebuild.Start(connection, node.Doubts())()
 
 	app.Window.NewWithOptions(application.WebviewWindowOptions{
-		Name:             windowName,
-		Title:            "POS",
+		Name: windowName,
+		// The page adds the name of each screen (shared/ui/TitleBar.svelte).
+		Title:            appName,
 		Width:            1024,
 		Height:           700,
 		MinWidth:         640,
 		MinHeight:        480,
-		BackgroundColour: application.NewRGB(238, 241, 238),
+		BackgroundColour: background(),
 		// The title bar is shared/ui/TitleBar.svelte.
 		Frameless: true,
 		URL:       "/",
 	})
 
 	return app.Run()
+}
+
+// background is the color of the window until the page paints: canvas in frontend/src/app/app.css. A user who chose
+// another theme than that of Windows sees the other one for an instant, since only the page knows it.
+func background() application.RGBA {
+	if prefersDark() {
+		return application.NewRGB(20, 26, 23)
+	}
+	return application.NewRGB(230, 234, 229)
 }
 
 // instanceID names the running app by its data folder, so that one with other data, such as
@@ -215,6 +239,23 @@ func networkAddress() (netip.AddrPort, error) {
 		return netip.AddrPort{}, fmt.Errorf("read POS_NETWORK_ADDRESS: %w", err)
 	}
 	return address, nil
+}
+
+// newUpdater looks for newer versions of the app, unless POS_NO_UPDATES is set, as in the tests.
+func newUpdater(logger *slog.Logger) (*updates.Updater, error) {
+	var info struct {
+		Fixed struct {
+			Version string `json:"product_version"`
+		} `json:"fixed"`
+	}
+	if err := json.Unmarshal(versionInfo, &info); err != nil {
+		return nil, fmt.Errorf("read the version: %w", err)
+	}
+	client := http.DefaultClient
+	if os.Getenv("POS_NO_UPDATES") != "" {
+		client = nil
+	}
+	return updates.New(info.Fixed.Version, client, logger)
 }
 
 // dataDir returns the folder that holds the database and the log, creating it if

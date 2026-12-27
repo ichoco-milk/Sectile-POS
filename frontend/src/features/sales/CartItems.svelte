@@ -63,7 +63,7 @@
     <li
       aria-current={index === cart.selectedIndex}
       onclick={() => cart.select(index)}
-      class="flex items-center gap-3 border-l-4 border-l-transparent px-3 py-2 aria-current:border-l-accent aria-current:bg-canvas"
+      class="flex items-center gap-3 border-l-4 border-l-transparent px-3 py-2 aria-current:border-l-accent aria-current:bg-selected"
       {@attach index === cart.selectedIndex && keepInView}
     >
       <span class="flex items-center gap-1">
@@ -74,7 +74,7 @@
       <span class="min-w-0 flex-1">
         <span class="line-clamp-2 font-semibold wrap-anywhere">{item.name}</span>
         {#if item.previousCents !== undefined}
-          <span class="block text-sm font-semibold text-danger">{t.previousPrice(formatMoney(item.previousCents))}</span>
+          <span class="block text-sm font-semibold text-warning">{t.previousPrice(formatMoney(item.previousCents))}</span>
         {/if}
         {#if item.quantity > 1}
           <span class="block text-sm text-ink-muted tabular-nums">{t.each(formatMoney(item.priceCents))}</span>

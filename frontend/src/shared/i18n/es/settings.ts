@@ -3,6 +3,7 @@ export const settings = {
   language: 'Idioma',
   theme: 'Tema',
   themes: { light: 'Claro', dark: 'Oscuro' },
+  automaticTheme: (theme: string) => `Automático: ${theme.toLowerCase()}`,
   developerMode: 'Modo desarrollador',
   on: 'Activado',
   off: 'Desactivado',

@@ -27,7 +27,7 @@
 {#snippet cell(side: number, className: string, content: Snippet)}
   <label
     class={[
-      'relative flex min-h-11 min-w-0 flex-col items-center justify-center rounded-md border border-line bg-surface px-7 py-2 text-center wrap-anywhere',
+      'relative flex min-h-11 min-w-0 flex-col items-center justify-center rounded-md border border-field bg-surface px-7 py-2 text-center wrap-anywhere',
       'hover:border-ink has-checked:border-primary has-checked:ring-2 has-checked:ring-primary has-focus-visible:focus-ring',
       className,
     ]}

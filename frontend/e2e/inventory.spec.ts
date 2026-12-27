@@ -12,7 +12,8 @@ const OTHER_PHOTO = Buffer.from(
 
 const field = (page: Page, name: string) => page.getByRole('textbox', { name, exact: true })
 const formula = (page: Page) => page.getByRole('combobox', { name: 'Precio de venta' })
-const price = (page: Page) => page.getByRole('status')
+// Above it, the form says what was added.
+const price = (page: Page) => page.getByRole('status').last()
 
 /** What each line of the calculation of the price says. */
 const breakdown = (page: Page) => page.getByLabel('Cómo se calcula').locator('div')
@@ -44,10 +45,9 @@ test('creates a product without the mouse, and the next one alike', async ({ pag
   await expect(breakdown(page)).toHaveText(['Costo $ 1.000', 'LAPICES: 30% de $ 1.000 + $ 300', 'IVA: 21% de $ 1.300 + $ 273'])
   await page.keyboard.press('Enter')
 
-  await expect(page.getByRole('listitem')).toHaveText(/Lápiz HB\s*\$ 1\.573/)
-  await expect(page.getByRole('listitem').getByRole('link')).toBeFocused()
-
-  await page.keyboard.press('NumpadAdd')
+  // Ready for the next one.
+  await expect(page.getByText('Agregaste Lápiz HB.')).toBeVisible()
+  await expect(field(page, 'Nombre')).toHaveValue('')
   await expect(field(page, 'Código de barras')).toBeFocused()
   await page.keyboard.press('Enter')
   await expect(field(page, 'Nombre')).toBeFocused()
@@ -57,7 +57,13 @@ test('creates a product without the mouse, and the next one alike', async ({ pag
   await expect(formula(page)).toHaveValue('LAPICES + IVA')
   await expect(price(page)).toHaveText('$ 158,09')
   await page.keyboard.press('Enter')
-  await expect(page.getByRole('listitem')).toHaveCount(2)
+  await expect(field(page, 'Cantidad')).toBeFocused()
+  await page.keyboard.type('12')
+  await page.keyboard.press('Enter')
+  await expect(page.getByText('Agregaste Lápiz 2B.')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('listitem')).toHaveText([/Lápiz 2B/, /Lápiz HB\s*\$ 1\.573/])
+  await expect(page.getByRole('listitem').first().getByRole('link')).toBeFocused()
 
   // Enter opens the selected product.
   await page.keyboard.press('Enter')
@@ -74,6 +80,8 @@ test('accepts a fixed price without a cost', async ({ page }) => {
   await formula(page).fill('100.56')
   await expect(page.getByText('Precio fijo', { exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Guardar' }).click()
+  await expect(page.getByText('Agregaste Goma.')).toBeVisible()
+  await page.keyboard.press('Escape')
   await expect(page.getByRole('listitem')).toContainText('$ 100,56')
 })
 
@@ -138,7 +146,7 @@ test('searches by name while writing', async ({ page, request }) => {
   await expect(items).toHaveCount(3)
   await expect(search).toHaveValue('')
   await page.keyboard.press('Escape')
-  await expect(page.getByRole('heading', { name: 'POS' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Sectile POS' })).toBeVisible()
 })
 
 test('explains what is missing and keeps what was written', async ({ page }) => {
@@ -200,6 +208,8 @@ test('saves a photo and shows the new one after changing it', async ({ page }) =
   await page.locator('input[type=file]').setInputFiles(PHOTO)
   await expect(page.getByRole('img', { name: 'Foto' })).toBeVisible()
   await page.getByRole('button', { name: 'Guardar' }).click()
+  await expect(page.getByText('Agregaste Café.')).toBeVisible()
+  await page.keyboard.press('Escape')
 
   const image = page.getByRole('listitem').locator('img')
   await expect.poll(() => image.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0)
@@ -439,7 +449,7 @@ test('a card tells how many there are, what was found and whether it loses money
   await expect(card('caro')).toContainText('x0')
   await expect(card('costo').getByRole('link')).toHaveAccessibleName(/1 unidad$/)
 
-  await expect(card('ÑANDÚ').getByText('$ 181,50')).toHaveClass(/text-accent/)
+  await expect(card('ÑANDÚ').getByText('$ 181,50')).not.toHaveClass(/text-(accent|danger)/)
   await expect(card('caro').getByText('$ 50')).toHaveClass(/text-danger/)
   await expect(card('costo').getByText('$ 121')).not.toHaveClass(/text-(accent|danger)/)
 

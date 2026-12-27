@@ -8,16 +8,18 @@ export const SCANNER_GAP_MS = 50
 export const SCAN_LENGTH = 3
 
 /**
- * Runs with each code that is scanned, wherever the focus is, even in a dialog. The field that
+ * Runs with each code that is scanned, wherever the focus is, even in a dialog unless `inDialogs` is false. The field that
  * had the focus stays as it was, and the Enter of the scanner does nothing else. It returns the
  * function that stops it.
  */
-export function onScan(run: (code: string) => void): () => void {
+export function onScan(run: (code: string) => void, { inDialogs = true } = {}): () => void {
   let code = ''
   let lastAt = -Infinity
   let undo = () => {}
 
   function onkeydown(event: KeyboardEvent) {
+    // What it writes is then as if nobody listened.
+    if (!inDialogs && document.querySelector('dialog:modal')) return
     // It is held for the capitals of a code.
     if (event.key === 'Shift') return
     const isSoon = event.timeStamp - lastAt < SCANNER_GAP_MS

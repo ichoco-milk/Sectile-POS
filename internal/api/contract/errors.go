@@ -53,6 +53,8 @@ const (
 	ErrorCodeSaleCancelled           ErrorCode = "sale_cancelled"
 	ErrorCodeSaleExists              ErrorCode = "sale_exists"
 	ErrorCodeTransferUsed            ErrorCode = "transfer_used"
+	ErrorCodeUpdateFailed            ErrorCode = "update_failed"
+	ErrorCodeUpdateRefused           ErrorCode = "update_refused"
 	ErrorCodeVariableCycle           ErrorCode = "variable_cycle"
 	ErrorCodeVATUnknown              ErrorCode = "vat_unknown"
 	ErrorCodeVersionsDiffer          ErrorCode = "versions_differ"

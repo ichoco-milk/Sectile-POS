@@ -81,8 +81,8 @@
     <p role="status" class="font-semibold text-accent">{t.connected(account.name)}</p>
     <p>{t.tryIt}</p>
     <div class="flex flex-wrap gap-3">
-      <Button label={t.look} onclick={look} />
-      <Button danger label={t.disconnect} onclick={() => disconnectDialog.open()} />
+      <Button digit="7" label={t.look} onclick={look} />
+      <Button danger digit="8" label={t.disconnect} onclick={() => disconnectDialog.open()} />
     </div>
     {#if isBusy}
       <p class="text-ink-muted">{t.looking}</p>
@@ -100,11 +100,11 @@
     {/if}
   {:else if account}
     {@render step(1, t.steps.create)}
-    <div class="pl-7"><Button Icon={ExternalLink} label={t.openPage} onclick={() => openPage(TOKENS_PAGE)} /></div>
+    <div class="pl-7"><Button digit="7" Icon={ExternalLink} label={t.openPage} onclick={() => openPage(TOKENS_PAGE)} /></div>
     {@render step(2, t.steps.activate)}
     {@render step(3, t.steps.paste)}
     <div class="flex flex-col gap-4 pl-7">
-      <TextField bind:this={tokenField} label={t.token} maxlength={MAX_TOKEN_CHARS} bind:value={token} />
+      <TextField bind:this={tokenField} digit="6" label={t.token} maxlength={MAX_TOKEN_CHARS} bind:value={token} />
       <p class="text-sm text-ink-muted">{t.secret}</p>
       <div class="flex items-center gap-4">
         <Button primary submits={formId} label={t.connect} />

@@ -4,11 +4,12 @@
   import { appWindow, hasAppWindow } from '$shared/appWindow'
   import { i18n } from '$shared/i18n/i18n.svelte'
   import Button from './Button.svelte'
+  import Logo from './Logo.svelte'
   import ShortcutsHelp from './ShortcutsHelp.svelte'
   import WindowControls from './WindowControls.svelte'
 
   type Props = {
-    title: string
+    title?: string
     backHref?: string
     onback?: () => void
     isForm?: boolean
@@ -17,6 +18,13 @@
   }
 
   let { title, backHref, onback, isForm = false, search, actions }: Props = $props()
+
+  // What Windows shows in the taskbar and with Alt+Tab.
+  $effect(() => {
+    const { appName } = i18n.t.common
+    document.title = title ? `${title} - ${appName}` : appName
+    if (hasAppWindow) void appWindow.setTitle(document.title)
+  })
 
   // Changing screens removes the link that had the focus, so move it to the title:
   // keyboards continue from here and screen readers announce the new screen.
@@ -50,7 +58,9 @@
         label={i18n.t.common.back}
       />
     {/if}
-    <h1 class="px-2 whitespace-nowrap text-lg font-bold outline-none" tabindex="-1" {@attach focus}>{title}</h1>
+    <h1 class="px-2 whitespace-nowrap text-lg font-bold outline-none" tabindex="-1" {@attach focus}>
+      {#if title}{title}{:else}<Logo />{/if}
+    </h1>
   </div>
   {@render search?.()}
   <div class="flex flex-1 items-center justify-end gap-1 self-stretch">

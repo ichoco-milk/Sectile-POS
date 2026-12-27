@@ -1,4 +1,5 @@
 export const common = {
+  appName: 'Sectile POS',
   back: 'Volver',
   cancel: 'Cancelar',
   search: 'Buscar…',

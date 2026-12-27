@@ -24,7 +24,7 @@
   // Whether the user comes from choosing between what several PCs said of it.
   const isReviewing = route.params.get('from') === 'review'
   // Scanning what the inventory does not have leads here, to add it. In a sale, it is always a barcode.
-  const initialBarcode = toSell || looksLikeBarcode(search) ? search : ''
+  let initialBarcode = $state(route.params.get('barcode') ?? (toSell || looksLikeBarcode(search) ? search : ''))
 
   const t = $derived(i18n.t.inventory)
 
@@ -47,6 +47,8 @@
   let loading = $state.raw(load())
 
   let hasChanges = $state(false)
+  /** The last one that was added here, to add many in a row. */
+  let added = $state.raw<{ id: string; name: string }>()
   let leaveDialog: ConfirmDialog
   // Where the user is going, if they are asked about what they did not save.
   let leaveHref = $state('')
@@ -92,12 +94,21 @@
   const backHref = $derived.by(() => {
     if (toSell) return hrefTo(paths.sell)
     if (isReviewing) return hrefTo(paths.review)
-    return id ? hrefToInventory(id) : hrefTo(paths.inventory, { page, search })
+    if (id || added) return hrefToInventory(id ?? added!.id)
+    return hrefTo(paths.inventory, { page, search })
   })
 
-  function onsaved(product: string) {
+  function onsaved(product: string, name: string) {
     if (toSell) location.hash = hrefTo(paths.sell, { product, quantity: toSell })
-    else location.hash = isReviewing ? backHref : hrefToInventory(product)
+    else if (id) location.hash = isReviewing ? backHref : hrefToInventory(product)
+    else {
+      // Ready for the next one.
+      added = { id: product, name }
+      initialBarcode = ''
+      // While the empty form loads, there is nothing to lose.
+      hasChanges = false
+      loading = load()
+    }
   }
 </script>
 
@@ -126,6 +137,7 @@
         {#if news === 'changed'}<Button label={t.discardMine} onclick={reload} />{/if}
       </div>
     {/if}
+    {#if added}<p role="status" class="mb-4 font-semibold text-accent">{t.added(added.name)}</p>{/if}
     {#await loading}
       <p class="text-ink-muted">{i18n.t.common.loading}</p>
     {:then { variables, product, initialFormula }}
@@ -134,6 +146,7 @@
         {initialBarcode}
         {initialFormula}
         {variables}
+        isUrgent={toSell !== null}
         bind:hasChanges
         {onsaved}
       />

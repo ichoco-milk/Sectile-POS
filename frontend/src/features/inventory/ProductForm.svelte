@@ -35,12 +35,14 @@
     /** The formula that the price starts with. */
     initialFormula: string
     variables: Variable[]
+    /** Whether a sale waits for the product, so that Enter saves from any field. */
+    isUrgent?: boolean
     /** Whether leaving would lose something that the user wrote. */
     hasChanges: boolean
-    onsaved: (id: string) => void
+    onsaved: (id: string, name: string) => void
   }
 
-  let { product, initialBarcode, initialFormula, variables, hasChanges = $bindable(), onsaved }: Props = $props()
+  let { product, initialBarcode, initialFormula, variables, isUrgent = false, hasChanges = $bindable(), onsaved }: Props = $props()
 
   const t = $derived(i18n.t.inventory)
   const formId = $props.id()
@@ -54,8 +56,10 @@
   let quantity = $state.raw<QuantityChange | null | undefined>(null)
   let photo = $state(initial?.imageUrl ?? null)
 
+  let form: HTMLFormElement
   let nameField: TextField
   let costField: TextField
+  let quantityField: QuantityField
   let priceDialog: PriceSearchDialog
 
   // What the last barcode filled in. It is the user's as soon as they change it.
@@ -104,6 +108,15 @@
     if (filled.photo) photo = filled.photo
   }
 
+  // A new product has the quantity after the cost, and one that is there changes only one thing most times.
+  const goesOn = $derived(!product && !isUrgent)
+
+  function acceptCost() {
+    // Saving says what is wrong, as when a barcode was scanned there.
+    if (cost === undefined || (cost !== null && cost > MAX_CENTS)) form.requestSubmit()
+    else quantityField.focus()
+  }
+
   /** What the user did. It leaves out what they did not touch, which another PC may be changing. */
   function changesTo(costCents: number | null, quantity: QuantityChange | null): ProductInput {
     // A product from before there were prices has none, although the form offers one.
@@ -118,9 +131,8 @@
     }
   }
 
-  async function save(event: SubmitEvent & { currentTarget: HTMLFormElement }) {
+  async function save(event: SubmitEvent) {
     event.preventDefault()
-    const form = event.currentTarget
     submitted = true
     if (saving) return
     saving = true
@@ -132,7 +144,7 @@
       // The last analysis may be of the text before the last key.
       analysis = await analyzePrice(formula, cost ?? null)
       if (!accepted || analysis.error) return await focusFirstError(form)
-      onsaved(await saveProduct(product?.id, accepted))
+      onsaved(await saveProduct(product?.id, accepted), name.trim())
     } catch (error) {
       saveError = error
     } finally {
@@ -145,6 +157,7 @@
      right. In the document the fields follow the order in which a product is written, which
      is that of Tab. -->
 <form
+  bind:this={form}
   id={formId}
   onsubmit={save}
   class="grid grid-cols-3 gap-x-6 gap-y-4"
@@ -181,6 +194,8 @@
       numeric
       error={submitted ? costError : undefined}
       focused={!!product}
+      hint={goesOn ? t.newCostHint : undefined}
+      onaccept={goesOn ? acceptCost : undefined}
     />
     <FormulaField
       digit="6"
@@ -192,7 +207,13 @@
       hint={t.priceHint}
       showsError={submitted}
     />
-    <QuantityField digit="2" initial={initial?.quantity ?? 0} bind:value={quantity} showsError={submitted} />
+    <QuantityField
+      bind:this={quantityField}
+      digit="2"
+      initial={initial?.quantity ?? 0}
+      bind:value={quantity}
+      showsError={submitted}
+    />
     <!-- Beside the text box, below the line of its label. -->
     <div class="mt-7 flex flex-wrap items-start gap-3">
       <Button primary digit="3" submits={formId} label={i18n.t.common.save} />

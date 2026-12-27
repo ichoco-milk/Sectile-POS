@@ -69,13 +69,18 @@
 <Screen title={t.title} backHref={hrefTo(paths.home)}>
   {#snippet actions()}
     <InvoiceHelp />
-    <Button iconOnly="right" Icon={Settings} label={t.settings} href={hrefTo(paths.invoiceSettings)} />
+    <Button
+      iconOnly="right"
+      Icon={Settings}
+      action={overview && !overview.isReady ? undefined : 'quick'}
+      label={t.settings} href={hrefTo(paths.invoiceSettings)}
+    />
   {/snippet}
 
   {#if overview && !overview.isReady}
     <section class="flex max-w-3xl flex-wrap items-center gap-4 rounded-xl bg-surface p-5 shadow-card">
       <p class="min-w-60 flex-1">{t.notReady}</p>
-      <Button primary label={t.prepare} href={hrefTo(paths.invoiceSettings)} />
+      <Button primary action="quick" label={t.prepare} href={hrefTo(paths.invoiceSettings)} />
     </section>
   {:else if overview?.isTest}
     <p class="text-ink-muted">{t.testMode}</p>

@@ -119,8 +119,8 @@ test('paints the names that exist, and marks those that do not', async ({ page, 
       }),
     ),
   )
-  expect(known).toEqual({ color: 'rgb(29, 78, 216)', underline: 'none solid' })
-  expect(unknown).toEqual({ color: 'rgb(169, 35, 24)', underline: 'underline wavy' })
+  expect(known).toEqual({ color: 'rgb(47, 95, 196)', underline: 'none solid' })
+  expect(unknown).toEqual({ color: 'rgb(163, 54, 43)', underline: 'underline wavy' })
 })
 
 test('shows what a name stands for, under the mouse and under the cursor', async ({ page, request }) => {

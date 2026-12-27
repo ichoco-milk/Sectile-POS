@@ -2,6 +2,7 @@
   import { Search } from '@lucide/svelte'
   import { i18n } from '$shared/i18n/i18n.svelte'
   import { actionKeys } from '$shared/keyboard/actions'
+  import { isBackKey } from '$shared/keyboard/keys'
   import { register } from '$shared/keyboard/shortcuts'
   import { boxClass } from './Field.svelte'
   import KeyBadge from './KeyBadge.svelte'
@@ -22,7 +23,7 @@
   function onkeydown(event: KeyboardEvent) {
     // The rest of the arrows stay in the text.
     if (event.key.startsWith('Arrow') && event.key !== 'ArrowDown') return event.stopPropagation()
-    if (event.key === 'Escape') {
+    if (isBackKey(event)) {
       // Without anything to clear, it does what it does in the rest of the screen.
       if (!value) return
       onsearch('')
@@ -36,7 +37,7 @@
   }
 </script>
 
-<label class={[boxClass, 'w-md min-w-24 shrink bg-canvas']}>
+<label class={[boxClass, 'w-md min-w-20 shrink bg-canvas']}>
   <Search size={18} class="shrink-0 text-ink-muted" aria-hidden="true" />
   <input
     type="text"

@@ -98,6 +98,8 @@ Facts that are easy to miss and costly to learn late. How the code is written is
 - **Counting while another PC is not connected can be wrong.** What it sold before the count is taken
   out of it once it arrives, although those units were no longer on the shelf. The form warns.
 - **Who knows the code gets everything,** the costs and the profits too. There are no users yet.
+- **Who gets into the GitHub account of the app can run anything in every PC,** because the updates come from there and
+  run as an administrator. That account needs two-factor authentication.
 - **Windows says that it does not know the installer** (SmartScreen), because it is not signed. That
   needs a certificate, which is paid every year.
 - **None of this was tried on a real Windows yet,** nor between two real PCs. The tests pass on Linux and in an

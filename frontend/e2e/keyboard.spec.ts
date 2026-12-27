@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { createProduct, deleteEverything } from './backend'
+import { createProduct, createVariable, deleteEverything } from './backend'
 import { pressSlowly, scan } from './keys'
 
 const heading = (page: Page, name: string) => page.getByRole('heading', { name, exact: true })
@@ -160,11 +160,11 @@ test('0 never leaves a form, and Escape closes its list first', async ({ page, r
 
 test('a scanner used out of a field does nothing', async ({ page, request }) => {
   await deleteEverything(request)
-  for (const name of ['Goma', 'Lápiz']) await createProduct(request, name)
-  await page.goto('/#/inventory')
+  await createVariable(request, 'GANANCIA', '40%')
+  await page.goto('/#/variables')
   const items = page.getByRole('listitem')
   await expect(items).toHaveCount(2)
-  await expect(items.first().getByRole('link')).toBeFocused()
+  await expect(items.first().getByRole('button')).toBeFocused()
 
   // The - of the first would ask to delete, and its Enter accept. The 0 of the other leaves.
   for (const code of ['LAP-1257', '7790040147720']) {
@@ -172,7 +172,7 @@ test('a scanner used out of a field does nothing', async ({ page, request }) => 
     // Longer than what a character waits for the next one.
     await page.waitForTimeout(150)
     await expect(page.getByRole('dialog')).toHaveCount(0)
-    await expect(heading(page, 'Inventario')).toBeVisible()
+    await expect(heading(page, 'Variables')).toBeVisible()
     await expect(items).toHaveCount(2)
   }
 
@@ -212,6 +212,10 @@ test('F1 lists the shortcuts of the screen', async ({ page }) => {
     'Copiar',
     'Limpiar',
     'Atajos',
+    'Todo',
+    'Frontend',
+    'Backend',
+    'Solo errores',
     'Moverse',
   ])
   await page.keyboard.press('Escape')

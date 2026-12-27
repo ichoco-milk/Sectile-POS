@@ -49,6 +49,8 @@ export const errors: Record<ApiError['code'], string> = {
   sale_cancelled: 'Esta venta está anulada',
   sale_exists: 'Esta venta ya se había guardado antes de tu último cambio. Fijate en Ventas si hay que anularla',
   transfer_used: 'Esa transferencia ya pagó otra venta',
+  update_failed: 'No se pudo descargar la actualización. Probá de nuevo, o bajala de GitHub con Ver cambios',
+  update_refused: 'Windows no tuvo tu permiso, así que no cambió nada',
   variable_cycle: 'Así, la variable termina usándose a sí misma. Elegí otra opción',
   vat_unknown: 'Un producto de esta venta tiene un IVA que ARCA no conoce, o más de uno. Fijate en Variables',
   versions_differ: 'Las dos PCs tienen versiones distintas del POS. Actualizalas y probá de nuevo',

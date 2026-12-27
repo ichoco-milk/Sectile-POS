@@ -4,7 +4,7 @@
 
   /** The look of a text box, for the fields that have one. */
   export const boxClass =
-    'flex items-center gap-2 rounded-md border border-line bg-surface px-3 focus-within:focus-ring has-aria-invalid:border-danger'
+    'flex items-center gap-2 rounded-md border border-field bg-surface px-3 focus-within:focus-ring has-aria-invalid:border-danger'
 
   /** What the control of a field needs, so that its label and its error belong to it. */
   export type ControlProps = {

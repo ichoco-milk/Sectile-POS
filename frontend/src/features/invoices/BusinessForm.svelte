@@ -120,8 +120,8 @@
   <Choice
     label={t.issuerCondition}
     options={[
-      { value: IssuerConditionMonotributo, label: t.issuerConditions.monotributo },
-      { value: IssuerConditionRegistered, label: t.issuerConditions.registered },
+      { value: IssuerConditionMonotributo, label: t.issuerConditions.monotributo, digit: '1' },
+      { value: IssuerConditionRegistered, label: t.issuerConditions.registered, digit: '2' },
     ]}
     bind:value={condition}
     hint={t.issuerConditionHint}
@@ -162,7 +162,7 @@
       label={t.identifyFrom}
       prefix="$"
       numeric
-      hint={t.identifyFromHint}
+      status={t.identifyFromHint}
       bind:value={identifyText}
       error={submitted ? identifyError : undefined}
     />

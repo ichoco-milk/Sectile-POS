@@ -5,7 +5,9 @@
   import { InvoiceNotice } from '$features/invoices'
   import { ReviewNotice } from '$features/review'
   import { cart } from '$features/sales'
+  import { UpdateToast } from '$features/updates'
   import { i18n } from '$shared/i18n/i18n.svelte'
+  import { onScan } from '$shared/keyboard/scanner'
   import { hrefTo, paths } from '$shared/routing/paths'
   import KeypadGrid, { type KeypadOption } from '$shared/ui/KeypadGrid.svelte'
   import Screen from '$shared/ui/Screen.svelte'
@@ -22,6 +24,9 @@
     if (unsharedChanges > 0) return i18n.t.devices.unsharedCount(unsharedChanges)
     return i18n.t.devices.connectedCount(devices.length - (network.missing?.count ?? 0), devices.length)
   })
+
+  // The first product of a customer opens the sale by itself.
+  $effect(() => onScan((barcode) => (location.hash = hrefTo(paths.sell, { barcode })), { inDialogs: false }))
 
   const options: KeypadOption[] = $derived([
     {
@@ -42,7 +47,7 @@
   ])
 </script>
 
-<Screen title="POS">
+<Screen>
   <!-- Above, because a small window does not show what is below the options. -->
   <ClockNotice />
   <BackupNotice />
@@ -51,3 +56,4 @@
   <KeypadGrid {options} />
   <DatabaseStatus />
 </Screen>
+<UpdateToast />

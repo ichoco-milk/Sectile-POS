@@ -4,6 +4,7 @@
   import { formatMoney } from '$shared/money'
   import { i18n } from '$shared/i18n/i18n.svelte'
   import { moveInForm } from '$shared/keyboard/arrows'
+  import type { PlaceDigit } from '$shared/keyboard/keys'
   import { hrefTo, paths } from '$shared/routing/paths'
   import Choice from '$shared/ui/Choice.svelte'
   import ErrorMessage from '$shared/ui/ErrorMessage.svelte'
@@ -96,9 +97,10 @@
         {#if step}
           <Choice
             label={t.rounding}
-            options={CASH_STEPS.map((cents) => ({
+            options={CASH_STEPS.map((cents, index) => ({
               value: String(cents),
               label: cents === 1 ? t.noRounding : formatMoney(cents),
+              digit: String(index + 1) as PlaceDigit,
             }))}
             bind:value={step}
             onchange={save}
@@ -118,6 +120,7 @@
           <div class="max-w-80">
             <TextField
               bind:this={aliasField}
+              digit="5"
               label={t.alias}
               hint={t.aliasHint}
               maxlength={22}

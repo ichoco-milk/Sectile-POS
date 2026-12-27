@@ -24,6 +24,7 @@ export default defineConfig({
       POS_DATA_DIR: resolve(root, 'bin', 'e2e-data'),
       // Out of the reach of the real apps, which may be open in this PC or in the others.
       POS_NETWORK_ADDRESS: '127.0.0.1:43799',
+      POS_NO_UPDATES: '1',
     },
   },
 })

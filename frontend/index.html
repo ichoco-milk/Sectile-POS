@@ -3,11 +3,14 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>POS</title>
+    <title>Sectile POS</title>
+    <link rel="icon" href="/icon.svg" />
     <script>
       // Runs before the first paint so that the dark theme does not flash white.
       // The key is written by src/shared/theme.svelte.ts.
-      if (localStorage.getItem('pos.theme') === 'dark') document.documentElement.dataset.theme = 'dark'
+      const theme = localStorage.getItem('pos.theme')
+      const isDark = theme ? theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches
+      if (isDark) document.documentElement.dataset.theme = 'dark'
     </script>
   </head>
   <body>

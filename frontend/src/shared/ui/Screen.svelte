@@ -3,7 +3,8 @@
   import TitleBar from './TitleBar.svelte'
 
   type Props = {
-    title: string
+    /** The home screen has none, and shows the logo. */
+    title?: string
     /** Where Volver goes. The home screen has none. */
     backHref?: string
     /** What Volver does instead of going there, such as asking first. */

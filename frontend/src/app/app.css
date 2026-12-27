@@ -7,22 +7,31 @@
 @theme {
   --font-sans: 'Segoe UI', system-ui, sans-serif;
 
-  --color-canvas: #eef1ee;
-  --color-surface: #ffffff;
-  --color-line: #c3ccc5;
-  --color-ink: #15211b;
-  --color-ink-muted: #4f5d55;
+  /* No pure white nor black, which tire the eyes. The higher something is, the lighter: canvas, surface, raised. */
+  --color-canvas: #e6eae5;
+  --color-surface: #f6f8f4;
+  /* Dialogs and the lists that open over the rest. */
+  --color-raised: #fafbf8;
+  /* The chosen row of a list. */
+  --color-selected: #dce9e0;
+  --color-line: #c2cbc3;
+  /* Around what can be written or chosen, with a contrast of 3 with what surrounds it. */
+  --color-field: #7b8980;
+  --color-ink: #1d2923;
+  --color-ink-muted: #4d5b53;
   /* Primary is a fill, with on-primary text over it. Accent is for text and borders. */
-  --color-primary: #0b6b45;
-  --color-primary-hover: #095a3a;
-  --color-on-primary: #ffffff;
-  --color-accent: #0b6b45;
-  --color-danger: #a92318;
-  --color-focus: #1d4ed8;
+  --color-primary: #17694a;
+  --color-primary-hover: #12573d;
+  --color-on-primary: #f6f8f4;
+  --color-accent: #17694a;
+  /* For errors and for what deletes. What only has to be known is a warning. */
+  --color-danger: #a3362b;
+  --color-warning: #855200;
+  --color-focus: #2f5fc4;
   /* The one of Windows, in both themes. */
   --color-window-close: #c42b1c;
   /* The name of a variable in a formula. */
-  --color-variable: #1d4ed8;
+  --color-variable: #2f5fc4;
   /* Around what the camera sees, in both themes. */
   --color-camera: #000000;
   --color-on-camera: #ffffff;
@@ -73,17 +82,22 @@
   :root[data-theme='dark'] {
     color-scheme: dark;
 
-    --color-canvas: #101613;
-    --color-surface: #1a231e;
-    --color-line: #3a4840;
-    --color-ink: #e8eeea;
-    --color-ink-muted: #a3b1a9;
-    --color-primary: #0f7a50;
-    --color-primary-hover: #0d6b46;
-    --color-accent: #5fcf9c;
-    --color-danger: #ff9a8f;
-    --color-focus: #8ab4ff;
-    --color-variable: #8ab4ff;
+    --color-canvas: #141a17;
+    --color-surface: #1d2521;
+    --color-raised: #262f2a;
+    --color-selected: #24382e;
+    --color-line: #37433c;
+    --color-field: #6d7c73;
+    --color-ink: #dce4df;
+    --color-ink-muted: #a0ada5;
+    --color-primary: #24734f;
+    --color-primary-hover: #1f6445;
+    --color-on-primary: #eef4f0;
+    --color-accent: #7cc7a2;
+    --color-danger: #eb9c92;
+    --color-warning: #dfb270;
+    --color-focus: #8fb0ea;
+    --color-variable: #8fb0ea;
     --color-violet: #bd9cf5;
     --color-blue: #82b4ff;
     --color-amber: #f0b35e;

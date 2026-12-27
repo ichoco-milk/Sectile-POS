@@ -11,13 +11,15 @@ const ARROWS: ArrowKey[] = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']
  */
 export const actionKeys = {
   add: ['+'],
-  back: ['Escape', '0'],
+  back: ['Escape', '0', '/'],
   /** Empties what is being written, after asking. */
   clear: ['F9'],
   copy: ['F3'],
   help: ['F1'],
+  /** Explains the screen. */
+  explain: ['F4'],
   /** To go back where digits are written, since 0 may be one of them. */
-  leaveForm: ['Escape'],
+  leaveForm: ['Escape', '/'],
   move: [...ARROWS, '8', '4', '6', '2'],
   /** Left and right leave a field only from the edges of its text. */
   moveInForm: ARROWS,
@@ -28,14 +30,22 @@ export const actionKeys = {
   nextPage: ['PageDown', '3'],
   previousDay: ['ArrowLeft', '4'],
   previousPage: ['PageUp', '9'],
+  /** What is done most often in a screen, apart from what Enter does. Its button always shows it. */
+  quick: ['*'],
   refresh: ['F2'],
+  /** What a newer version of the app brings. */
+  seeChanges: ['F7'],
   remove: ['-'],
   search: ['F3'],
   showDeleted: ['F8'],
   /** Leaves something for later, and goes to the next one. */
   skip: ['PageDown'],
+  /** Opens what the home screen warns about. */
+  solve: ['0'],
   /** Opens the list of a field, as in the rest of Windows. */
   showOptions: ['F4'],
+  /** Installs a newer version of the app. */
+  update: ['F6'],
   zoomIn: ['+'],
   zoomOut: ['-'],
 } satisfies Record<string, Key[]>

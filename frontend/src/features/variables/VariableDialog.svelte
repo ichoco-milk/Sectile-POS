@@ -129,9 +129,9 @@
       <p class="text-ink-muted">{i18n.t.devices.missing.variable(network.missing.names, network.missing.count)}</p>
     {/if}
     {#if error}<ErrorMessage {error} />{/if}
+    <p class="text-sm text-ink-muted">{i18n.t.keyboard.placesHint}</p>
   </form>
   {#snippet actions()}
-    <span class="mr-auto self-center text-sm text-ink-muted">{i18n.t.keyboard.placesHint}</span>
     <Button action="leaveForm" label={i18n.t.common.cancel} onclick={() => dialog.close()} />
     <Button primary digit="3" submits={formId} label={i18n.t.common.save} />
   {/snippet}

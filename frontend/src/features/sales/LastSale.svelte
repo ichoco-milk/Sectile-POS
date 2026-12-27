@@ -14,10 +14,10 @@
   const change = $derived(changeOf(sale))
 
   // Who does not invoice with the app sees nothing about it.
-  let canInvoice = $state(false)
+  let canInvoice = $state<boolean>()
   getOverview().then(
     ({ isReady }) => (canInvoice = isReady),
-    () => {},
+    () => (canInvoice = false),
   )
 </script>
 
@@ -37,7 +37,7 @@
 </div>
 <div class="mt-6 flex justify-center gap-3">
   {#if canInvoice}
-    <Button label={i18n.t.invoices.make} href={hrefTo(paths.sale, { sale: sale.id, invoice: 1 })} />
+    <Button action="quick" label={i18n.t.invoices.make} href={hrefTo(paths.sale, { sale: sale.id, invoice: 1 })} />
   {/if}
-  <Button label={t.seeSale} href={hrefTo(paths.sale, { sale: sale.id })} />
+  <Button action={canInvoice === false ? 'quick' : undefined} label={t.seeSale} href={hrefTo(paths.sale, { sale: sale.id })} />
 </div>

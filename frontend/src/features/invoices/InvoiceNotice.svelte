@@ -3,7 +3,7 @@
   import { formatMoment } from '$shared/dates'
   import { i18n } from '$shared/i18n/i18n.svelte'
   import { hrefTo, paths } from '$shared/routing/paths'
-  import Button from '$shared/ui/Button.svelte'
+  import Notice from '$shared/ui/Notice.svelte'
   import { getOverview } from './api'
   import { certificateWarning } from './certificate'
 
@@ -30,9 +30,4 @@
   }
 </script>
 
-{#if problem}
-  <div class="flex items-center gap-4 rounded-xl bg-surface px-4 py-3 shadow-card">
-    <p class="flex-1 font-semibold text-danger">{problem}</p>
-    <Button label={t.see} href={hrefTo(paths.invoices)} />
-  </div>
-{/if}
+{#if problem}<Notice text={problem} label={t.see} href={hrefTo(paths.invoices)} />{/if}

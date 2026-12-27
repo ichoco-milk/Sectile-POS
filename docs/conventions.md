@@ -136,7 +136,24 @@ so that the PCs of the shop do not find it.
   It needs NSIS (`winget install NSIS.NSIS`).
 - It installs for every user, adds the rule of the firewall, and gets WebView2 if Windows does not have
   it. To update a PC, close the app there and run the new one.
-- Neither installing nor uninstalling touches the data.
+- It speaks English or Spanish, as Windows does. A new text needs both (`LangString` in `installer.nsi`).
+- **It compares the version** with that of the installed `pos.exe`, and never puts an older one, because the migrations
+  only go forward. So each release needs a new one, which `wails3 task release VERSION=1.0.0` writes.
+- **Installing never touches the data.** Uninstalling keeps it unless the user ticks the option, which starts without a
+  tick, and confirms it. It deletes `%APPDATA%\POS` and what the window keeps in `%APPDATA%\pos.exe`, but not the folder of
+  the copies. A silent uninstall never deletes it.
+
+## Updates
+
+- **The app asks GitHub for the last release** when it opens, and then once a day (`internal/updates`). Without internet it
+  says nothing. The repository has to be public. The tag has to be the version that the installer was built with, or the app offers the
+  same update for ever.
+- **It only offers.** The user reads the changes, updates or leaves it for the next time that the app opens. Only the home
+  screen shows it, so it never interrupts a sale.
+- **It runs only what it could check:** the `pos-installer.exe` of that release, with the SHA-256 that GitHub gives.
+- **The installer replaces the app** (`pos-installer.exe /update`). It waits for it to be closed, and opens it again as the
+  user. The portable version cannot do it, so it only leads to GitHub.
+- **`POS_NO_UPDATES` turns it off,** as in the tests.
 
 ## Money and formulas
 
@@ -260,6 +277,8 @@ so that the PCs of the shop do not find it.
 
 - **A scanner is a keyboard** that writes the code and presses Enter. That is why Enter in
   the barcode field looks for the code and goes on to the next field, instead of saving.
+- **Scanning works from where a day starts.** In the home screen it starts a sale with the product. In
+  the inventory it opens the product, or the form to add it.
 - **Any code is accepted,** but only those that mean the same in every shop (EAN and UPC,
   with a right check digit) are looked for on the internet.
 - **A QR of GS1 is the same product as its barcode.** It has a link with the number inside, and
@@ -317,6 +336,9 @@ so that the PCs of the shop do not find it.
 - **Every screen is a `shared/ui/Screen.svelte`,** which puts its title, Volver and its
   main actions in the title bar. The window has no frame of its own (`Frameless` in
   `main.go`), so the bar also moves, maximizes and closes it.
+- **The window is called as its screen,** such as `Inventario - Sectile POS`, which is what the taskbar shows. The title of
+  `Screen` is enough. The home screen has none, so it shows the logo and the window is only `Sectile POS`.
+- **The icon is in two files:** `frontend/public/icon.svg`, and `build/windows/icon.ico`, made from it with sizes from 16 to 256.
 - What can be clicked in the bar does not move the window. For a new kind of control, add
   it to the two lists in `TitleBar.svelte`.
 - **It has to fit in the smallest window,** 640 × 480, where the search gets
@@ -338,6 +360,14 @@ so that the PCs of the shop do not find it.
 Colors are the tokens in `app/app.css`, which define the light and the dark theme. Never
 use a raw color in a component.
 
+- **Neither theme uses pure white or black,** because the app is looked at all day. Text has a contrast of
+  at least 4.5 with what is behind it, and the border of a field (`field`) at least 3. Check both
+  themes when a token changes.
+- `surface` is for what lies on the `canvas`, `raised` for what floats over it, such as a dialog or a
+  list, and `selected` for the chosen row.
+- `danger` is for errors, losses and what deletes. `warning` is for what can wait, such as a stock of 0.
+- A button is at least 44 px high, so that a finger does not miss it.
+
 ## Keyboard
 
 Everything can be done without a mouse, and nothing has to be memorized: each button shows
@@ -351,7 +381,10 @@ action has, so that a key means the same everywhere:
 |--------|------|
 | Move | Arrows, 8 4 6 2 |
 | Accept | Enter, which clicks the focused button |
-| Go back or cancel | Escape, 0. Only Escape where there is something to write |
+| Go back or cancel | Escape, 0, /. Not 0 where there is something to write |
+| Do what is most frequent in the screen | * |
+| Open what the home screen warns about | 0 |
+| Explain the screen | F4 |
 | Add | + |
 | Remove | - |
 | Change how many are being sold | + and - |
@@ -364,6 +397,7 @@ action has, so that a key means the same everywhere:
 | Show what was deleted | F8. There, + restores |
 | Refresh, copy | F2, F3 |
 | Zoom a photo | + and - |
+| Update the app, see what changes | F6, F7 |
 | List the shortcuts | F1 |
 
 What a digit does depends on the kind of screen:
@@ -373,7 +407,7 @@ What a digit does depends on the kind of screen:
 - **List:** it moves or changes page, as printed on the numpad. Use `moveFocus`, mark the
   selected item with `aria-current`, and keep one selected at all times. `scrollArea` is
   for content with nothing to select.
-- **Field:** it writes, and so do + and -. Only Escape goes back:
+- **Field:** it writes, and so do + and -. Only Escape and the / of the numpad go back:
   use `isForm` in the `Screen`, or `leaveForm` in a dialog. Enter saves, with `submits`,
   except in the field for a barcode.
   - `moveInForm` in the `<form>` makes the arrows go to the nearest field or button, and `focusFirst`
@@ -382,6 +416,16 @@ What a digit does depends on the kind of screen:
     the form is a grid, as in the product. 3 saves. While writing it needs Ctrl
     (Ctrl + 5), because alone it is part of the text. Alt does not work: Windows uses it to
     write characters by their number.
+
+**The numpad is enough** to sell, charge, add stock and load what has a barcode:
+
+- **Its / is Escape,** also in a field. The / of the letters is a part of the text, and so is any / in a date.
+  To divide in a quantity, use the one of the letters.
+- **Its arrows work without Num Lock,** also in a field.
+- **In a field for money, + writes three zeros:** 5+ is 5000.
+- **\* belongs to the button with the action `quick`,** which always shows it. In a `Choice` with
+  `quickLabel` it goes to the next option. It writes in a field, unless the field is marked with `data-leaves-quick`.
+- In the tests, Playwright presses the numpad without Num Lock. `e2e/numpad.spec.ts` has how to press it with it on.
 
 Rules:
 
@@ -406,7 +450,7 @@ Rules:
 ## Preferences
 
 Language and theme belong to each PC, so they live in its browser storage and not in the
-database.
+database. The theme is that of Windows until the user chooses one.
 
 **Developer mode** (`shared/developerMode.svelte.ts`) is another one. What is not for who
 runs a shop, such as the logs, shows in the settings only while it is on. It also adds

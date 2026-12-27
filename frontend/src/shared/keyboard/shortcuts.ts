@@ -1,5 +1,5 @@
 import { flushSync } from 'svelte'
-import { belongsToField, isLooseCharacter, pressedKey, type Key, type PlaceDigit } from './keys'
+import { belongsToField, isLooseCharacter, isWritable, numpadArrow, pressedKey, type Key, type PlaceDigit } from './keys'
 import { SCAN_LENGTH, SCANNER_GAP_MS } from './scanner'
 
 type Shortcut = {
@@ -59,6 +59,24 @@ function runWaiting() {
   }
 }
 
+/** When the last character was written in a field. */
+let writtenAt = -Infinity
+
+/** Whether a character of a field came as soon as those of a scanner. Then it is a part of a code. */
+function isPartOfScan(event: KeyboardEvent): boolean {
+  if (event.key.length !== 1) return false
+  const isSoon = event.timeStamp - writtenAt < SCANNER_GAP_MS
+  writtenAt = event.timeStamp
+  return isSoon
+}
+
+/** Returns the key that was pressed. With Num Lock off, those of the numpad are arrows where they mean nothing else. */
+function keyOf(event: KeyboardEvent): Key | undefined {
+  const key = pressedKey(event)
+  const arrow = numpadArrow(event)
+  return arrow && (isWritable(event.target) || !key || !shortcutOf(key)) ? arrow : key
+}
+
 /** Handles every key press of the window. */
 export function handleKeydown(event: KeyboardEvent) {
   // Otherwise one long press would open a dialog and also accept it.
@@ -66,9 +84,10 @@ export function handleKeydown(event: KeyboardEvent) {
     event.preventDefault()
     return
   }
+  const isScan = isPartOfScan(event)
   // A field already used it, such as to move through its list.
   if (event.defaultPrevented) return
-  const key = pressedKey(event)
+  const key = keyOf(event)
   if (isLooseCharacter(event)) {
     if (waiting.length > 0 || (key && shortcutOf(key))) event.preventDefault()
     waiting.push(key)
@@ -82,6 +101,7 @@ export function handleKeydown(event: KeyboardEvent) {
     runWaiting()
     return
   }
+  if ((key === '/' || key === '*') && isScan) return
   if (!key || (!event.ctrlKey && belongsToField(key, event.target))) return
   runWaiting()
   const shortcut = shortcutOf(key)

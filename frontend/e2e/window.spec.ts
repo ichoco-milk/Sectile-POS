@@ -5,8 +5,11 @@ type Host = Window & { sent: string[] }
 /** Makes the page believe that it is inside the window of the app, on Windows. */
 async function insideAppWindow(page: Page) {
   const methods: number[] = []
+  const titles: string[] = []
   await page.route('**/wails/runtime', async (route) => {
-    methods.push(route.request().postDataJSON().method)
+    const { method, args } = route.request().postDataJSON()
+    if (args?.title) titles.push(args.title)
+    else methods.push(method)
     await route.fulfill({ json: false })
   })
   await page.addInitScript(() => {
@@ -17,7 +20,7 @@ async function insideAppWindow(page: Page) {
       chrome: { webview: { postMessage: (message: string) => host.sent.push(message), addEventListener() {} } },
     })
   })
-  return methods
+  return { methods, titles }
 }
 
 const drags = (page: Page) =>
@@ -41,7 +44,7 @@ test('the title bar moves the window, and its buttons do not', async ({ page }) 
 })
 
 test('has the buttons of a window', async ({ page }) => {
-  const methods = await insideAppWindow(page)
+  const { methods } = await insideAppWindow(page)
   await page.goto('/#/variables')
   const callsAfter = async (act: () => Promise<void>) => {
     await expect.poll(() => methods.length).toBeGreaterThan(0)
@@ -60,8 +63,30 @@ test('has the buttons of a window', async ({ page }) => {
 
 test('a browser keeps its own buttons', async ({ page }) => {
   await page.goto('/')
-  await expect(page.getByRole('heading', { name: 'POS' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Sectile POS' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Cerrar', exact: true })).toHaveCount(0)
+})
+
+test('the window is called as its screen, and the home screen has the logo of the theme', async ({ page }) => {
+  const { titles } = await insideAppWindow(page)
+  await page.emulateMedia({ colorScheme: 'light' })
+  await page.goto('/')
+  const logo = page.getByRole('heading', { level: 1 }).getByRole('img', { name: 'Sectile POS' })
+  await expect(logo).toBeVisible()
+  await expect(page).toHaveTitle('Sectile POS')
+  const source = await logo.getAttribute('src')
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await expect(logo).not.toHaveAttribute('src', source!)
+
+  await page.getByRole('link', { name: 'Inventario' }).click()
+  await expect(page).toHaveTitle('Inventario - Sectile POS')
+  await page.goBack()
+  await expect(page).toHaveTitle('Sectile POS')
+  await page.getByRole('link', { name: 'Facturación' }).click()
+  await expect(page).toHaveTitle('Facturación - Sectile POS')
+  await expect
+    .poll(() => titles)
+    .toEqual(['Sectile POS', 'Inventario - Sectile POS', 'Sectile POS', 'Facturación - Sectile POS'])
 })
 
 test('everything fits in the title bar of the smallest window', async ({ page }) => {

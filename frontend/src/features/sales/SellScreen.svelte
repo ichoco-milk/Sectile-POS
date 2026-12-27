@@ -61,13 +61,15 @@
 
   $effect(() => onScan((barcode) => addBarcode(barcode, field.takeQuantity() ?? 1)))
 
-  /** The user may come from the inventory, from changing a product or adding the one that was missing. */
+  /** The user may come from scanning in the home screen, or from the inventory, from changing a product or adding the one that was missing. */
   async function comeBack() {
     const id = route.params.get('product')
+    const barcode = route.params.get('barcode')
     const quantity = Number(route.params.get('quantity')) || 1
     // Otherwise reloading the page would add it again.
     history.replaceState(null, '', hrefTo(paths.sell))
     await cart.refresh()
+    if (barcode) addBarcode(barcode, 1)
     if (!id) return
     try {
       add(await getProduct(id), quantity)

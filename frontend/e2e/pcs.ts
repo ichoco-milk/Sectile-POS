@@ -52,6 +52,7 @@ async function usePC(factory: RequestFactory, command: string, networkAddress: s
     WAILS_SERVER_PORT: String(port),
     POS_DATA_DIR: dir,
     POS_NETWORK_ADDRESS: networkAddress,
+    POS_NO_UPDATES: '1',
   }
   let app: ChildProcess | undefined
   async function turnOn() {

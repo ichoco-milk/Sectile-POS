@@ -32,6 +32,7 @@ it manages is `products`.
 | Variables | The named pieces that the formulas of prices share, and the field to write formulas | `internal/variables`, `internal/formula` | `features/variables` |
 | Backup | The copies of the data in another place, coming back to one, and repairing a damaged database | `internal/backup`, `internal/rebuild` | `features/backup` |
 | Logs | The technical record of both sides | `internal/applog` | `features/logs` |
+| Updates | Finding a newer version of the app, and installing it | `internal/updates` | `features/updates` |
 | Settings | The preferences of this PC | none | `features/settings` |
 | Home | The entry point and the state of the database | `internal/database` | `features/home` |
 
@@ -141,6 +142,7 @@ Any of them can take another one out, or leave. Both go on with the data that th
 | `internal/secrets` | Encrypts what only this user of Windows may read | nothing |
 | `internal/formula` | Parser and calculator of formulas. Pure: no database, no HTTP | nothing |
 | `internal/barcodes` | Reads barcodes and asks websites about them. No database | nothing |
+| `internal/updates` | Asks GitHub for the last release, downloads its installer and runs it. No database | nothing |
 | `internal/rebuild` | Makes the tables again from the events, and recovers what can be read of a damaged file | `replication`, `products`, `photos`, `devices`, `events`, `database`, `store` |
 | `internal/backup` | Copies the data while the app is open, puts a copy in its place, and notices the damages | `rebuild`, `photos`, `products`, `database`, `store` |
 | `internal/photos` | Keeps the photos beside the copies, and gives a database those that it lacks | `products`, `store` |

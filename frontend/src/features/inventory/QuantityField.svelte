@@ -21,6 +21,10 @@
 
   const t = $derived(i18n.t.inventory)
 
+  let field: TextField
+
+  export const focus = () => field.focus()
+
   // What an operation such as +1 starts from: the last quantity that was left in the field.
   let current = $state(untrack(() => initial))
   let text = $state(untrack(() => writeQuantity(initial)))
@@ -67,6 +71,7 @@
 </script>
 
 <TextField
+  bind:this={field}
   label={t.quantity}
   {digit}
   Icon={Boxes}
