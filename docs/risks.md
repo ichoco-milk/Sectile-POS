@@ -105,6 +105,13 @@ Facts that are easy to miss and costly to learn late. How the code is written is
 - **Two real PCs were not linked yet.** Those of a shop found each other, but the code did not arrive. The tests pass on
   Linux and in an emulator of Windows, which says nothing about the firewall, the wifi or the camera.
 
+## Excel
+
+- **The files were only opened with LibreOffice** and with openpyxl, a library of Python, not with the Excel of Microsoft. Try one
+  there before relying on it.
+- **An import stops this PC from selling while it saves.** 10,000 new products took 9 seconds, and 1,000 less than one.
+- **Going back after an import is by hand.** The copy is in `backups`, and putting it in its place loses what was done since then.
+
 ## Integrations
 
 - **Never call the internet inside a transaction,** nor make a sale wait for it. It is saved

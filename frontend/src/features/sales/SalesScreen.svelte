@@ -1,7 +1,9 @@
 <script lang="ts">
+  import { FileSpreadsheet } from '@lucide/svelte'
   import { tick } from 'svelte'
   import type { SaleSummary, SalesResponse } from '$contract'
   import { onArrival } from '$features/devices'
+  import { ExportSalesDialog } from '$features/excel'
   import { dayBefore, formatDay, formatTime } from '$shared/dates'
   import { formatMoney } from '$shared/money'
   import { i18n } from '$shared/i18n/i18n.svelte'
@@ -30,6 +32,7 @@
   let error = $state.raw<unknown>()
   let selectedId = $state<string>()
   let list: HTMLElement
+  let exportDialog: ExportSalesDialog
 
   const relativeDay = $derived(
     current?.day === dayBefore(0) ? t.today : current?.day === dayBefore(1) ? t.yesterday : undefined,
@@ -99,6 +102,15 @@
       />
       <KeyBadge keys={actionKeys.search} />
     </label>
+  {/snippet}
+  {#snippet actions()}
+    <Button
+      iconOnly="right"
+      Icon={FileSpreadsheet}
+      action="excel"
+      label={i18n.t.excel.sales.open}
+      onclick={() => exportDialog.open(current?.day ?? dayBefore(0))}
+    />
   {/snippet}
 
   {#if current}
@@ -171,3 +183,5 @@
 
   {#if current}<Pagination page={current.page} pageCount={current.pageCount} {hrefToPage} />{/if}
 </Screen>
+
+<ExportSalesDialog bind:this={exportDialog} />

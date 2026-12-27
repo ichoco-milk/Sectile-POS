@@ -10,6 +10,7 @@ export const paths = {
   inventory: '/inventory',
   product: '/inventory/product',
   separate: '/inventory/separate',
+  excel: '/inventory/excel',
   deletedProducts: '/inventory/deleted',
   variables: '/variables',
   devices: '/devices',

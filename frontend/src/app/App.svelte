@@ -2,6 +2,7 @@
   import type { Component } from 'svelte'
   import { BackupScreen } from '$features/backup'
   import { DevicesScreen, PairingNotice, watchNetwork } from '$features/devices'
+  import { ExcelScreen } from '$features/excel'
   import { HomeScreen } from '$features/home'
   import { DeletedProductsScreen, InventoryScreen, ProductScreen, SeparateScreen } from '$features/inventory'
   import { InvoiceScreen, InvoiceSettingsScreen, InvoicesScreen } from '$features/invoices'
@@ -28,6 +29,7 @@
     [paths.inventory]: InventoryScreen,
     [paths.product]: ProductScreen,
     [paths.separate]: SeparateScreen,
+    [paths.excel]: ExcelScreen,
     [paths.deletedProducts]: DeletedProductsScreen,
     [paths.variables]: VariablesScreen,
     [paths.devices]: DevicesScreen,

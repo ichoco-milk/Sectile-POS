@@ -6,5 +6,5 @@ export const buttonClass = `${base} gap-2 border border-line bg-surface px-3 py-
 /** The one that the screen is for. */
 export const primaryButtonClass = `${base} gap-2 bg-primary px-4 py-2 text-on-primary shadow-card not-disabled:hover:bg-primary-hover`
 
-/** Without its text, which it shows on hover. */
-export const iconButtonClass = `${base} group/tip relative min-h-11 min-w-11 justify-center gap-1.5 bg-surface p-2 not-disabled:hover:bg-line`
+/** Without its text, which it shows on hover. In the smallest window they are narrower, so that those of a screen fit. */
+export const iconButtonClass = `${base} group/tip relative min-h-11 min-w-11 max-md:min-w-9 justify-center gap-1.5 bg-surface p-2 not-disabled:hover:bg-line`

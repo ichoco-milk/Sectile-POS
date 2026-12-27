@@ -218,6 +218,67 @@ func (q *Queries) GetSale(ctx context.Context, id string) (Sale, error) {
 	return i, err
 }
 
+const listItemsBetween = `-- name: ListItemsBetween :many
+SELECT sales.ticket_letter, sales.ticket_number, sales.sold_at, sales.day, sales.cancelled_at,
+       sale_items.name, sale_items.quantity, sale_items.price_cents,
+       (SELECT barcode FROM products
+        WHERE id = coalesce((SELECT root_id FROM joined_records WHERE record_id = sale_items.product_id), sale_items.product_id)) AS barcode
+FROM sales JOIN sale_items ON sale_items.sale_id = sales.id
+WHERE day BETWEEN ?1 AND ?2
+ORDER BY day, sold_at, ticket_number, sale_items.position
+`
+
+type ListItemsBetweenParams struct {
+	FirstDay string
+	LastDay  string
+}
+
+type ListItemsBetweenRow struct {
+	TicketLetter string
+	TicketNumber int64
+	SoldAt       int64
+	Day          string
+	CancelledAt  *int64
+	Name         string
+	Quantity     int64
+	PriceCents   int64
+	Barcode      *string
+}
+
+// What was sold from one day to another, both included, in the same order. A product that was deleted still has its barcode.
+func (q *Queries) ListItemsBetween(ctx context.Context, arg ListItemsBetweenParams) ([]ListItemsBetweenRow, error) {
+	rows, err := q.db.QueryContext(ctx, listItemsBetween, arg.FirstDay, arg.LastDay)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListItemsBetweenRow
+	for rows.Next() {
+		var i ListItemsBetweenRow
+		if err := rows.Scan(
+			&i.TicketLetter,
+			&i.TicketNumber,
+			&i.SoldAt,
+			&i.Day,
+			&i.CancelledAt,
+			&i.Name,
+			&i.Quantity,
+			&i.PriceCents,
+			&i.Barcode,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listPayments = `-- name: ListPayments :many
 SELECT sale_id, position, method, amount_cents, received_cents, transfer_id FROM payments WHERE sale_id = ? ORDER BY position
 `
@@ -272,6 +333,72 @@ func (q *Queries) ListSaleItems(ctx context.Context, saleID string) ([]SaleItem,
 			&i.Name,
 			&i.Quantity,
 			&i.PriceCents,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listSalesBetween = `-- name: ListSalesBetween :many
+SELECT sales.id, sales.ticket_letter, sales.ticket_number, sales.sold_at, sales.day, sales.cancelled_at, sales.is_example,
+       CAST((SELECT sum(quantity * price_cents) FROM sale_items WHERE sale_id = sales.id) AS INTEGER) AS total_cents,
+       CAST((SELECT coalesce(sum(amount_cents), 0) FROM payments WHERE sale_id = sales.id AND method = 'cash') AS INTEGER) AS cash_cents,
+       CAST((SELECT coalesce(sum(amount_cents), 0) FROM payments WHERE sale_id = sales.id AND method = 'transfer') AS INTEGER) AS transfer_cents,
+       CAST((SELECT coalesce(sum(amount_cents), 0) FROM payments WHERE sale_id = sales.id) AS INTEGER) AS paid_cents
+FROM sales
+WHERE day BETWEEN ?1 AND ?2
+ORDER BY day, sold_at, ticket_number
+`
+
+type ListSalesBetweenParams struct {
+	FirstDay string
+	LastDay  string
+}
+
+type ListSalesBetweenRow struct {
+	ID            string
+	TicketLetter  string
+	TicketNumber  int64
+	SoldAt        int64
+	Day           string
+	CancelledAt   *int64
+	IsExample     bool
+	TotalCents    int64
+	CashCents     int64
+	TransferCents int64
+	PaidCents     int64
+}
+
+// Those from one day to another, both included, in the order in which they were made.
+func (q *Queries) ListSalesBetween(ctx context.Context, arg ListSalesBetweenParams) ([]ListSalesBetweenRow, error) {
+	rows, err := q.db.QueryContext(ctx, listSalesBetween, arg.FirstDay, arg.LastDay)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListSalesBetweenRow
+	for rows.Next() {
+		var i ListSalesBetweenRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.TicketLetter,
+			&i.TicketNumber,
+			&i.SoldAt,
+			&i.Day,
+			&i.CancelledAt,
+			&i.IsExample,
+			&i.TotalCents,
+			&i.CashCents,
+			&i.TransferCents,
+			&i.PaidCents,
 		); err != nil {
 			return nil, err
 		}

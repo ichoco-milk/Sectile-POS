@@ -198,6 +198,47 @@ func (q *Queries) ListAllProducts(ctx context.Context) ([]Product, error) {
 	return items, nil
 }
 
+const listCurrentProducts = `-- name: ListCurrentProducts :many
+SELECT id, created_at, name, search_name, barcode, cost_cents, formula, image_hash, quantity, deleted_at, is_example, created_in FROM products WHERE deleted_at IS NULL ORDER BY search_name, id
+`
+
+// Those that exist, also the examples, by name.
+func (q *Queries) ListCurrentProducts(ctx context.Context) ([]Product, error) {
+	rows, err := q.db.QueryContext(ctx, listCurrentProducts)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Product
+	for rows.Next() {
+		var i Product
+		if err := rows.Scan(
+			&i.ID,
+			&i.CreatedAt,
+			&i.Name,
+			&i.SearchName,
+			&i.Barcode,
+			&i.CostCents,
+			&i.Formula,
+			&i.ImageHash,
+			&i.Quantity,
+			&i.DeletedAt,
+			&i.IsExample,
+			&i.CreatedIn,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listDisputedProducts = `-- name: ListDisputedProducts :many
 SELECT id, created_at, name, search_name, barcode, cost_cents, formula, image_hash, quantity, deleted_at, is_example, created_in FROM products WHERE deleted_at IS NULL AND id IN (
     SELECT record_id FROM field_versions GROUP BY record_id, field HAVING count(*) > 1 OR field = 'deleted'

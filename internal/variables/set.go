@@ -193,6 +193,35 @@ func (s Set) ParseVariable(id, text string) (formula.Formula, error) {
 	return value, err
 }
 
+// Parse reads a formula without checking that it gives a price.
+func (s Set) Parse(text string) (formula.Formula, error) {
+	_, value, err := formula.Parse(text, s.idOf)
+	return value, err
+}
+
+// Meaning is a variable with what it stands for, without other variables in it.
+type Meaning struct {
+	ID   string
+	Name string
+	Definition
+	// Terms is empty if it leads back to itself, because two PCs changed it without knowing.
+	Terms []formula.Term
+}
+
+// Meanings returns every variable, by name.
+func (s Set) Meanings() []Meaning {
+	list := make([]Meaning, 0, len(s.ids))
+	for name, id := range s.ids {
+		meaning := Meaning{ID: id, Name: name, Definition: s.definitionOf(id)}
+		if expanded, err := s.formulas[id].Expand(s.formulaOf); err == nil {
+			meaning.Terms = expanded.Terms()
+		}
+		list = append(list, meaning)
+	}
+	slices.SortFunc(list, func(a, b Meaning) int { return strings.Compare(a.Name, b.Name) })
+	return list
+}
+
 // parse reads a formula that takes the place of the current one, which has no terms if there
 // is none. With the same text it is the same formula, even if it uses deleted variables. The
 // text does not name them, so reading it again would change what the user did not touch.

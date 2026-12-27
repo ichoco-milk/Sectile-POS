@@ -55,6 +55,36 @@ type term struct {
 // Formula is a valid formula. It refers to variables by their ID, not by their name.
 type Formula struct{ terms []term }
 
+// Term is a piece of a formula, for whoever writes it in another way.
+type Term struct {
+	IsNegative bool
+	// VariableID is empty for a percentage or an amount.
+	VariableID string
+	// BasisPoints is only for a percentage, and Cents for an amount. None of them is negative.
+	BasisPoints int64
+	Cents       int64
+	IsPercent   bool
+}
+
+// Terms returns the pieces of the formula, in the order in which they were written.
+func (f Formula) Terms() []Term {
+	terms := make([]Term, len(f.terms))
+	for i, t := range f.terms {
+		terms[i] = Term{IsNegative: t.negative, VariableID: t.variableID}
+		switch t.kind {
+		case percentTerm:
+			terms[i].IsPercent, terms[i].BasisPoints = true, t.value
+		case amountTerm:
+			terms[i].Cents = t.value
+		}
+	}
+	return terms
+}
+
+// FormatHundredths writes cents or basis points as in a formula, such as "1500,5" for 150050. Whoever uses it for a
+// percentage adds the %.
+func FormatHundredths(value int64) string { return formatHundredths(value) }
+
 // Uses reports whether the formula mentions the variable itself, not through another.
 func (f Formula) Uses(variableID string) bool {
 	return slices.ContainsFunc(f.terms, func(t term) bool { return t.kind == variableTerm && t.variableID == variableID })

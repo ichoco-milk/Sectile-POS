@@ -234,7 +234,7 @@ func (c changes) check() error {
 // apply gives a product everything that depends on nothing else. What never changed stays as it is.
 func (c changes) apply(product *store.Product) {
 	if c.Name != nil {
-		product.Name, product.SearchName = c.Name.Value, searchable(c.Name.Value)
+		product.Name, product.SearchName = c.Name.Value, Searchable(c.Name.Value)
 	}
 	if c.Barcode != nil {
 		product.Barcode = orNil(c.Barcode.Value)

@@ -193,6 +193,27 @@ so that the PCs of the shop do not find it.
 - **To read and show amounts,** use `shared/money.ts`. Like formulas, it accepts a point or
   a comma for the decimals, since numpads differ.
 
+## Excel
+
+- **The cost and the price are cells like any other.** A price with a formula goes out as one of Excel, so `LAPICES + IVA`
+  is `=ROUND(C2*(1+LAPICES)*(1+IVA),2)`. The variables are names of the file, whose values are in its second sheet. So Excel
+  calculates it by itself, and `formulas.go` brings it back to the POS. It also reads those that people write, such as
+  `=C2*1.3`, and texts as in the POS, such as `30% + IVA`.
+- **What the POS cannot have is never lost without saying it.** Of a formula such as `=ROUNDUP(C2*1.5,-2)` the result stays, as a
+  fixed price. The cost is always a number, so of its formula only the result stays.
+- **Only what the user changed is imported.** A hidden column says what each product had when the file was made (`exported`). Files
+  that people still have were written with it, so a field can be added there, but not renamed nor given another meaning.
+- **A quantity that the user changed is a move,** by the difference with what the file had. What was sold meanwhile is not lost.
+  In a file of another program nothing says what it had, so the user chooses whether its quantities are a count.
+- **Nothing is deleted.** A product that is not in the file stays as it is.
+- **The user sees what an import does before it happens.** The preview has a `Digest`, and the import does nothing if it would be
+  another one by then. It is one transaction, and before it the app keeps a copy (`backups/pos-before-import-…`, the last 5).
+- **Without a barcode, only the user knows** whether a row with the name of a product is that one. It is asked once for all.
+- **Excel damages barcodes.** As a number it takes the zeros from the start, which are found again by the products that there are. One such
+  as `7,79E+12` lost its digits, so that row is not imported.
+- **The file is for people, so its texts are in Spanish** and are in `internal/excel`. Changing a title breaks the files that people
+  have, unless the old one stays in `titles`.
+
 ## Quantity
 
 - **Counting is not the same as moving.** Writing `12` is a count: there are 12. Writing `+3` or
@@ -271,12 +292,12 @@ so that the PCs of the shop do not find it.
 
 ## Search
 
-- `products.search_name` holds the name in lower case and without accents, as `searchable`
+- `products.search_name` holds the name in lower case and without accents, as `Searchable`
   writes it. SQLite cannot compare that way by itself. Whatever changes a name has to write
-  both, and changing `searchable` needs a migration.
+  both, and changing `Searchable` needs a migration.
 - A product is found by words of its name or by its whole barcode, so scanning also works.
 - `features/inventory/highlight.ts` marks in the names what was found. It has to compare
-  letters as `searchable` does.
+  letters as `Searchable` does.
 - What is searched is in the address, like the page, so that coming back keeps it.
 
 ## Barcodes
@@ -395,6 +416,7 @@ action has, so that a key means the same everywhere:
 | Remove | - |
 | Change how many are being sold | + and - |
 | Empty the sale | F9 |
+| Take to Excel, or bring from it | F10 |
 | Change page | Page Up and Page Down, 9 and 3 |
 | Change day | Left and right, 4 and 6 |
 | Move in a form | Arrows. In the list of a field, up and down choose from it. Left and right leave a text from its edges |

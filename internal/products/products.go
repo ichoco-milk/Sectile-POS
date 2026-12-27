@@ -18,9 +18,10 @@ import (
 )
 
 const (
-	PageSize        = 24
-	maxNameChars    = 200
-	maxBarcodeChars = 200
+	PageSize = 24
+	// MaxNameChars and MaxBarcodeChars are the longest ones.
+	MaxNameChars    = 200
+	MaxBarcodeChars = 200
 )
 
 // A formula that is wrong is reported as a *formula.Error.
@@ -144,6 +145,38 @@ func list(ctx context.Context, db *sql.DB, isDeleted bool, search string, reques
 		return Page{}, err
 	}
 	return Page{Products: products, Number: number, Count: count}, nil
+}
+
+// ListAll returns every product by name, also the examples, for an operation about all of them.
+func ListAll(ctx context.Context, queries *store.Queries) ([]Product, error) {
+	rows, err := queries.ListCurrentProducts(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("list all the products: %w", err)
+	}
+	set, err := variables.Load(ctx, queries)
+	if err != nil {
+		return nil, err
+	}
+	products := make([]Product, len(rows))
+	for i, row := range rows {
+		if products[i], err = newProduct(row, set); err != nil {
+			return nil, err
+		}
+	}
+	return products, nil
+}
+
+// CurrentID returns the ID that a product has now, which is another one if it was joined. It returns ErrNotFound if it is not in
+// this PC, and tells whether it was deleted.
+func CurrentID(ctx context.Context, queries *store.Queries, id string) (currentID string, isDeleted bool, err error) {
+	row, err := queries.GetProduct(ctx, id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", false, ErrNotFound
+	}
+	if err != nil {
+		return "", false, fmt.Errorf("read product %s: %w", id, err)
+	}
+	return row.ID, row.DeletedAt != nil, nil
 }
 
 // Get returns ErrNotFound if there is no such product, or if it was deleted.

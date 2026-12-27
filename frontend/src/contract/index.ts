@@ -197,8 +197,12 @@ export const ErrorCodeDeviceNotCopied = "device_not_copied";
 export const ErrorCodeDeviceNotFound = "device_not_found";
 export const ErrorCodeDeviceNotReady = "device_not_ready";
 export const ErrorCodeDiskFull = "disk_full";
+export const ErrorCodeExcelInvalid = "excel_invalid";
+export const ErrorCodeExcelOld = "excel_old";
+export const ErrorCodeExcelTooLarge = "excel_too_large";
 export const ErrorCodeFolderNotFound = "folder_not_found";
 export const ErrorCodeFolderNotWritable = "folder_not_writable";
+export const ErrorCodeImportChanged = "import_changed";
 export const ErrorCodeInternal = "internal";
 export const ErrorCodeInternetUnavailable = "internet_unavailable";
 export const ErrorCodeInvalidRequest = "invalid_request";
@@ -223,7 +227,7 @@ export const ErrorCodeUpdateRefused = "update_refused";
 export const ErrorCodeVariableCycle = "variable_cycle";
 export const ErrorCodeVATUnknown = "vat_unknown";
 export const ErrorCodeVersionsDiffer = "versions_differ";
-export type ErrorCode = typeof ErrorCodeAddressInvalid | typeof ErrorCodeAlreadySettled | typeof ErrorCodeArcaCertificate | typeof ErrorCodeArcaClock | typeof ErrorCodeArcaLoggedIn | typeof ErrorCodeArcaNotLinked | typeof ErrorCodeArcaOffline | typeof ErrorCodeArcaRefused | typeof ErrorCodeArcaUnavailable | typeof ErrorCodeBarcodeTaken | typeof ErrorCodeCertificateInvalid | typeof ErrorCodeCertificateOther | typeof ErrorCodeCodeExpired | typeof ErrorCodeCodeIsHere | typeof ErrorCodeCodeWrong | typeof ErrorCodeCopyNewer | typeof ErrorCodeCopyUnusable | typeof ErrorCodeCustomerUnidentified | typeof ErrorCodeDatabaseDamaged | typeof ErrorCodeDatabaseUnavailable | typeof ErrorCodeDeviceBlocked | typeof ErrorCodeDeviceBusy | typeof ErrorCodeDeviceLocked | typeof ErrorCodeDeviceNotCopied | typeof ErrorCodeDeviceNotFound | typeof ErrorCodeDeviceNotReady | typeof ErrorCodeDiskFull | typeof ErrorCodeFolderNotFound | typeof ErrorCodeFolderNotWritable | typeof ErrorCodeInternal | typeof ErrorCodeInternetUnavailable | typeof ErrorCodeInvalidRequest | typeof ErrorCodeInvoiceEmpty | typeof ErrorCodeInvoiceNotReady | typeof ErrorCodeInvoiceSent | typeof ErrorCodeLimitReached | typeof ErrorCodeLogsUnavailable | typeof ErrorCodeMercadoPagoUnavailable | typeof ErrorCodeMercadoPagoToken | typeof ErrorCodeMercadoPagoOffline | typeof ErrorCodeMercadoPagoNotConnected | typeof ErrorCodeNameTaken | typeof ErrorCodeNotFound | typeof ErrorCodeOtherNetwork | typeof ErrorCodePointTaken | typeof ErrorCodeSaleCancelled | typeof ErrorCodeSaleExists | typeof ErrorCodeTransferUsed | typeof ErrorCodeUpdateFailed | typeof ErrorCodeUpdateRefused | typeof ErrorCodeVariableCycle | typeof ErrorCodeVATUnknown | typeof ErrorCodeVersionsDiffer;
+export type ErrorCode = typeof ErrorCodeAddressInvalid | typeof ErrorCodeAlreadySettled | typeof ErrorCodeArcaCertificate | typeof ErrorCodeArcaClock | typeof ErrorCodeArcaLoggedIn | typeof ErrorCodeArcaNotLinked | typeof ErrorCodeArcaOffline | typeof ErrorCodeArcaRefused | typeof ErrorCodeArcaUnavailable | typeof ErrorCodeBarcodeTaken | typeof ErrorCodeCertificateInvalid | typeof ErrorCodeCertificateOther | typeof ErrorCodeCodeExpired | typeof ErrorCodeCodeIsHere | typeof ErrorCodeCodeWrong | typeof ErrorCodeCopyNewer | typeof ErrorCodeCopyUnusable | typeof ErrorCodeCustomerUnidentified | typeof ErrorCodeDatabaseDamaged | typeof ErrorCodeDatabaseUnavailable | typeof ErrorCodeDeviceBlocked | typeof ErrorCodeDeviceBusy | typeof ErrorCodeDeviceLocked | typeof ErrorCodeDeviceNotCopied | typeof ErrorCodeDeviceNotFound | typeof ErrorCodeDeviceNotReady | typeof ErrorCodeDiskFull | typeof ErrorCodeExcelInvalid | typeof ErrorCodeExcelOld | typeof ErrorCodeExcelTooLarge | typeof ErrorCodeFolderNotFound | typeof ErrorCodeFolderNotWritable | typeof ErrorCodeImportChanged | typeof ErrorCodeInternal | typeof ErrorCodeInternetUnavailable | typeof ErrorCodeInvalidRequest | typeof ErrorCodeInvoiceEmpty | typeof ErrorCodeInvoiceNotReady | typeof ErrorCodeInvoiceSent | typeof ErrorCodeLimitReached | typeof ErrorCodeLogsUnavailable | typeof ErrorCodeMercadoPagoUnavailable | typeof ErrorCodeMercadoPagoToken | typeof ErrorCodeMercadoPagoOffline | typeof ErrorCodeMercadoPagoNotConnected | typeof ErrorCodeNameTaken | typeof ErrorCodeNotFound | typeof ErrorCodeOtherNetwork | typeof ErrorCodePointTaken | typeof ErrorCodeSaleCancelled | typeof ErrorCodeSaleExists | typeof ErrorCodeTransferUsed | typeof ErrorCodeUpdateFailed | typeof ErrorCodeUpdateRefused | typeof ErrorCodeVariableCycle | typeof ErrorCodeVATUnknown | typeof ErrorCodeVersionsDiffer;
 /**
  * ErrorResponse is the body of every response that is not a success.
  */
@@ -236,6 +240,255 @@ export interface ErrorBody {
    * Message is for developers. Never show it to the user.
    */
   message: string;
+}
+
+//////////
+// source: excel.go
+
+/**
+ * ExcelInput is a file of Excel with products, and what the user says about it.
+ */
+export interface ExcelInput {
+  /**
+   * File is the .xlsx in base64.
+   */
+  file: string;
+  /**
+   * Sheet is empty to use the one that looks like a list of products.
+   */
+  sheet: string;
+  /**
+   * Columns says where each detail is. It is null to go by the titles.
+   */
+  columns: { [field in ExcelField]?: number } | null;
+  /**
+   * SameNames is null until the user answers.
+   */
+  sameNames: ExcelSameNames | null;
+  /**
+   * CountsStock takes the quantities of a file that the POS did not make for a count of what there is. Otherwise only the
+   * new products have them.
+   */
+  countsStock: boolean;
+}
+/**
+ * ExcelField is a detail of a product that has a column.
+ */
+export const ExcelFieldBarcode = "barcode";
+export const ExcelFieldName = "name";
+export const ExcelFieldCost = "cost";
+export const ExcelFieldPrice = "price";
+export const ExcelFieldQuantity = "quantity";
+export type ExcelField = typeof ExcelFieldBarcode | typeof ExcelFieldName | typeof ExcelFieldCost | typeof ExcelFieldPrice | typeof ExcelFieldQuantity;
+/**
+ * ExcelSameNames is what to do with the rows whose product is only known by its name, because one of the two has no barcode.
+ */
+export const ExcelSameNamesUpdate = "update";
+export const ExcelSameNamesCreate = "create";
+export const ExcelSameNamesSkip = "skip";
+export type ExcelSameNames = typeof ExcelSameNamesUpdate | typeof ExcelSameNamesCreate | typeof ExcelSameNamesSkip;
+/**
+ * ExcelPreview is what importing a file does. Nothing is saved until an ExcelImportInput.
+ */
+export interface ExcelPreview {
+  sheets: string[];
+  sheet: string;
+  columns: ExcelColumn[];
+  /**
+   * Chosen is where each detail is. Those that are nowhere are not here.
+   */
+  chosen: { [field in ExcelField]?: number };
+  /**
+   * IsExported tells whether the POS made the file. Then only the cells that the user changed count.
+   */
+  isExported: boolean;
+  /**
+   * Rows are at most ExcelRowLimit of each kind, first those with warnings. The counts have them all.
+   */
+  rows: ExcelRow[];
+  newCount: number /* int */;
+  changedCount: number /* int */;
+  problemCount: number /* int */;
+  questionCount: number /* int */;
+  /**
+   * SameCount is how many products stay as they are.
+   */
+  sameCount: number /* int */;
+  /**
+   * SameNameCount is how many rows need SameNames, answered or not.
+   */
+  sameNameCount: number /* int */;
+  /**
+   * OtherStockCount is how many products have another quantity in a file that the POS did not make.
+   */
+  otherStockCount: number /* int */;
+  /**
+   * ChangedVariables are those that have another value in the file. They are not imported.
+   */
+  changedVariables: string[];
+  /**
+   * Digest is what ExcelImportInput asks for. It is another one if this would be.
+   */
+  digest: string;
+}
+/**
+ * ExcelRowLimit is how many rows of each kind a preview has.
+ */
+export const ExcelRowLimit = 200;
+/**
+ * ExcelColumn is a column of the sheet, for the user to say what it has.
+ */
+export interface ExcelColumn {
+  index: number /* int */;
+  /**
+   * Letters are its name in Excel, such as "B".
+   */
+  letters: string;
+  /**
+   * Title is empty if it has none.
+   */
+  title: string;
+  /**
+   * Example is the first value that it has.
+   */
+  example: string;
+}
+/**
+ * ExcelRow is what the import does with a row.
+ */
+export interface ExcelRow {
+  /**
+   * Number is the one that Excel shows.
+   */
+  number: number /* int */;
+  kind: ExcelRowKind;
+  /**
+   * Before is null for a new product.
+   */
+  before: ExcelProduct | null;
+  /**
+   * After only has the name for sure if there is a problem.
+   */
+  after: ExcelProduct;
+  /**
+   * Problem is why it is not imported, or null.
+   */
+  problem: ExcelProblem | null;
+  warnings: ExcelWarning[];
+}
+export const ExcelRowKindNew = "new";
+export const ExcelRowKindChanged = "changed";
+/**
+ * ExcelRowKindQuestion is for a row that waits for SameNames.
+ */
+export const ExcelRowKindQuestion = "question";
+export const ExcelRowKindProblem = "problem";
+export type ExcelRowKind = typeof ExcelRowKindNew | typeof ExcelRowKindChanged | typeof ExcelRowKindQuestion | typeof ExcelRowKindProblem;
+/**
+ * ExcelProduct is how a product is before or after an import.
+ */
+export interface ExcelProduct {
+  name: string;
+  barcode: string;
+  /**
+   * CostCents is null when it is unknown.
+   */
+  costCents: number | null;
+  formula: string;
+  /**
+   * PriceCents is null if there is none.
+   */
+  priceCents: number | null;
+  quantity: number /* int64 */;
+}
+export interface ExcelProblem {
+  code: ExcelProblemCode;
+  /**
+   * Text is what the cell has, or the name of the other product. It may be empty.
+   */
+  text: string;
+  /**
+   * FormulaCode is only for "formula".
+   */
+  formulaCode: FormulaErrorCode | null;
+  /**
+   * Row is the other one, for "repeated".
+   */
+  row: number /* int */;
+}
+export const ExcelProblemCodeNameMissing = "name_missing";
+export const ExcelProblemCodeNameLong = "name_long";
+/**
+ * ExcelProblemCodeNameAmbiguous is for a name that several products have.
+ */
+export const ExcelProblemCodeNameAmbiguous = "name_ambiguous";
+/**
+ * ExcelProblemCodeBarcodeDamaged is for one that Excel turned into a rounded number.
+ */
+export const ExcelProblemCodeBarcodeDamaged = "barcode_damaged";
+export const ExcelProblemCodeBarcodeTaken = "barcode_taken";
+/**
+ * ExcelProblemCodeBarcodeRepeated is for one that several products of the POS have.
+ */
+export const ExcelProblemCodeBarcodeRepeated = "barcode_repeated";
+export const ExcelProblemCodeCost = "cost";
+export const ExcelProblemCodePriceMissing = "price_missing";
+export const ExcelProblemCodePrice = "price";
+export const ExcelProblemCodeFormula = "formula";
+export const ExcelProblemCodeQuantity = "quantity";
+/**
+ * ExcelProblemCodeQuantityLow is for one that leaves less than nothing, or too much.
+ */
+export const ExcelProblemCodeQuantityLow = "quantity_low";
+/**
+ * ExcelProblemCodeDeleted is for a product that was deleted after making the file.
+ */
+export const ExcelProblemCodeDeleted = "deleted";
+/**
+ * ExcelProblemCodeRepeated is for a product or a barcode that another row already has.
+ */
+export const ExcelProblemCodeRepeated = "repeated";
+export type ExcelProblemCode = typeof ExcelProblemCodeNameMissing | typeof ExcelProblemCodeNameLong | typeof ExcelProblemCodeNameAmbiguous | typeof ExcelProblemCodeBarcodeDamaged | typeof ExcelProblemCodeBarcodeTaken | typeof ExcelProblemCodeBarcodeRepeated | typeof ExcelProblemCodeCost | typeof ExcelProblemCodePriceMissing | typeof ExcelProblemCodePrice | typeof ExcelProblemCodeFormula | typeof ExcelProblemCodeQuantity | typeof ExcelProblemCodeQuantityLow | typeof ExcelProblemCodeDeleted | typeof ExcelProblemCodeRepeated;
+/**
+ * ExcelWarning is what the user should look at before importing a row.
+ */
+export interface ExcelWarning {
+  code: ExcelWarningCode;
+  /**
+   * Text is the formula, for "formula_lost" and "formula_unknown".
+   */
+  text: string;
+  /**
+   * Cents is the price that the file shows, for "other_price".
+   */
+  cents: number /* int64 */;
+}
+/**
+ * ExcelWarningCodeFormulaLost is for a formula that a fixed price replaces.
+ */
+export const ExcelWarningCodeFormulaLost = "formula_lost";
+/**
+ * ExcelWarningCodeFormulaUnknown is for one that the POS cannot have, so only its result is kept.
+ */
+export const ExcelWarningCodeFormulaUnknown = "formula_unknown";
+export const ExcelWarningCodeOtherPrice = "other_price";
+/**
+ * ExcelWarningCodeChangedMeanwhile is for what also changed in the POS after making the file.
+ */
+export const ExcelWarningCodeChangedMeanwhile = "changed_meanwhile";
+export type ExcelWarningCode = typeof ExcelWarningCodeFormulaLost | typeof ExcelWarningCodeFormulaUnknown | typeof ExcelWarningCodeOtherPrice | typeof ExcelWarningCodeChangedMeanwhile;
+/**
+ * ExcelImportInput imports what an ExcelPreview says. The file and the answers are the same.
+ */
+export interface ExcelImportInput extends ExcelInput {
+  digest: string;
+}
+/**
+ * ExcelImportResult is how many products an import touched.
+ */
+export interface ExcelImportResult {
+  created: number /* int */;
+  changed: number /* int */;
 }
 
 //////////

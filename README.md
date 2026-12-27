@@ -19,6 +19,8 @@ The app is in Spanish.
 - **Inventory.** Products with photos, barcodes and stock. Scanning a new barcode looks up its name and photo on the internet.
 - **Prices with formulas.** A price can be `MARKUP + IVA` instead of a number, so changing one variable updates every
   product that uses it.
+- **Excel.** Export products and sales to `.xlsx`, with the prices as formulas that Excel recalculates. Import the changes, or the
+  list of another program, after seeing what would change.
 - **Several PCs.** The PCs of a shop find each other on the local network and copy their data directly. Each one keeps
   working while the others are off.
 - **Electronic invoices** through ARCA, the Argentine tax agency.

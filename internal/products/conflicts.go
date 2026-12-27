@@ -334,5 +334,5 @@ func isSamePrice(a, b PriceOption) bool {
 
 // isSameName ignores capitals, accents and the spaces that are left over.
 func isSameName(a, b string) bool {
-	return slices.Equal(strings.Fields(searchable(a)), strings.Fields(searchable(b)))
+	return slices.Equal(strings.Fields(Searchable(a)), strings.Fields(Searchable(b)))
 }

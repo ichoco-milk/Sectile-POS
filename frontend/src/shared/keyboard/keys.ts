@@ -6,7 +6,7 @@ export type PlaceDigit = Exclude<Digit, '0'>
 export type ArrowKey = 'ArrowUp' | 'ArrowDown' | 'ArrowLeft' | 'ArrowRight'
 
 /** F5 is left out because it reloads the page. */
-type FunctionKey = 'F1' | 'F2' | 'F3' | 'F4' | 'F6' | 'F7' | 'F8' | 'F9'
+type FunctionKey = 'F1' | 'F2' | 'F3' | 'F4' | 'F6' | 'F7' | 'F8' | 'F9' | 'F10'
 
 export type Key = Digit | ArrowKey | FunctionKey | '+' | '-' | '*' | '/' | 'Enter' | 'Escape' | 'PageUp' | 'PageDown'
 
@@ -26,6 +26,7 @@ const KEY_CODES: Record<string, Key> = {
   F7: 'F7',
   F8: 'F8',
   F9: 'F9',
+  F10: 'F10',
 }
 
 const DIGIT_CODE = /^(?:Digit|Numpad)([0-9])$/

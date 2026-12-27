@@ -2,6 +2,7 @@ import { backup } from './backup'
 import { common } from './common'
 import { devices } from './devices'
 import { errors } from './errors'
+import { excel } from './excel'
 import { home } from './home'
 import { inventory } from './inventory'
 import { invoices } from './invoices'
@@ -22,6 +23,7 @@ export const es = {
   common,
   devices,
   errors,
+  excel,
   home,
   inventory,
   invoices,

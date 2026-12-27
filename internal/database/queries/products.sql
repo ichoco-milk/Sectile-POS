@@ -12,6 +12,10 @@ SELECT id FROM products WHERE deleted_at IS NULL AND is_example = 0;
 -- Also the deleted ones, but not the examples, which are only in this PC.
 SELECT * FROM products WHERE is_example = 0 ORDER BY id;
 
+-- name: ListCurrentProducts :many
+-- Those that exist, also the examples, by name.
+SELECT * FROM products WHERE deleted_at IS NULL ORDER BY search_name, id;
+
 -- name: ListProducts :many
 -- The newest first or, of the deleted ones, the last to be deleted. Without the + before the
 -- CAST, SQLite would not use the index products_by_date and would sort them all.

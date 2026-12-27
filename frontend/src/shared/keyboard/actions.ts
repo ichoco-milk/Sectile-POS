@@ -15,6 +15,8 @@ export const actionKeys = {
   /** Empties what is being written, after asking. */
   clear: ['F9'],
   copy: ['F3'],
+  /** Takes what the screen has to Excel, or brings it. */
+  excel: ['F10'],
   help: ['F1'],
   /** Explains the screen. */
   explain: ['F4'],

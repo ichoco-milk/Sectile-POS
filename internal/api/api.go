@@ -59,6 +59,14 @@ func NewHandler(deps Dependencies) http.Handler {
 	mux.Handle("GET /api/barcodes/{barcode}/match", handleMatchBarcode(deps.Logger, deps.BarcodeFinder))
 	mux.Handle("GET /api/barcodes/{barcode}/match/pending", handleListPendingSites(deps.BarcodeFinder))
 	mux.Handle("GET /api/prices/{store}", handleListOffers(deps.Logger, deps.BarcodeFinder))
+	// These ones may read or write everything that there is.
+	handleExcel := func(pattern string, handler databaseHandler) {
+		mux.Handle(pattern, withDatabaseForExcel(deps.Logger, deps.Database, handler))
+	}
+	handleExcel("GET /api/excel/products", handleExportProducts(deps.Logger))
+	handleExcel("POST /api/excel/products/preview", handlePreviewImport(deps.Logger))
+	handleExcel("POST /api/excel/products/import", handleImport(deps.Logger, deps.Database))
+	handleExcel("GET /api/excel/sales", handleExportSales(deps.Logger))
 	handleDB("GET /api/variables", handleListVariables(deps.Logger))
 	handleDB("POST /api/variables", handleCreateVariable(deps.Logger))
 	handleDB("PUT /api/variables/{id}", handleUpdateVariable(deps.Logger))

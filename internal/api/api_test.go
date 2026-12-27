@@ -98,6 +98,8 @@ func TestRoutesReportAnUnavailableDatabaseWithoutItsCause(t *testing.T) {
 		{http.MethodPost, "/api/invoices/1/credit"},
 		{http.MethodGet, "/api/backup"},
 		{http.MethodGet, "/api/network"},
+		{http.MethodGet, "/api/excel/products"},
+		{http.MethodGet, "/api/excel/sales"},
 	}
 	for _, route := range routes {
 		t.Run(route.method+" "+route.path, func(t *testing.T) {

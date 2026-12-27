@@ -72,7 +72,7 @@ func List(ctx context.Context, db *sql.DB) ([]Variable, error) {
 }
 
 func (s Set) list(ctx context.Context, queries *store.Queries) ([]Variable, error) {
-	counts, err := s.countProducts(ctx, queries)
+	counts, err := s.CountProducts(ctx, queries)
 	if err != nil {
 		return nil, err
 	}
@@ -100,7 +100,8 @@ func (s Set) definitionOf(id string) Definition {
 	return Definition{Formula: s.Text(s.formulas[id]), IsTax: s.taxes[id]}
 }
 
-func (s Set) countProducts(ctx context.Context, queries *store.Queries) (map[string]int64, error) {
+// CountProducts returns how many products use each variable, themselves or through others, by its ID.
+func (s Set) CountProducts(ctx context.Context, queries *store.Queries) (map[string]int64, error) {
 	rows, err := queries.CountProductsByFormula(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("count products by formula: %w", err)

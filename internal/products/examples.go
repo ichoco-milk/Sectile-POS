@@ -68,7 +68,7 @@ func CreateExamples(ctx context.Context, db *sql.DB, count int) error {
 			if err != nil {
 				return err
 			}
-			example.SearchName, example.Quantity, example.IsExample = searchable(example.Name), quantity, true
+			example.SearchName, example.Quantity, example.IsExample = Searchable(example.Name), quantity, true
 			if err := queries.SaveProduct(ctx, store.SaveProductParams(example)); err != nil {
 				return err
 			}

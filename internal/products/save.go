@@ -22,15 +22,10 @@ import (
 
 // Create adds a product, with an image unless it is nil, and returns its ID.
 func Create(ctx context.Context, db *sql.DB, details Details, image *Image) (string, error) {
-	// Without a price it is wrong, as if the user had left it empty.
-	details.Price = cmp.Or(details.Price, &Price{})
-	id := uuid.NewString()
-	err := events.InTransaction(ctx, db, func(queries *store.Queries) error {
-		createdAt, err := nextCreation(ctx, queries)
-		if err != nil {
-			return err
-		}
-		return saveNew(ctx, queries, store.Product{ID: id, CreatedAt: createdAt}, details, image)
+	var id string
+	err := events.InTransaction(ctx, db, func(queries *store.Queries) (err error) {
+		id, err = CreateIn(ctx, queries, details, image)
+		return err
 	})
 	if err != nil {
 		return "", fmt.Errorf("create product: %w", err)
@@ -38,30 +33,47 @@ func Create(ctx context.Context, db *sql.DB, details Details, image *Image) (str
 	return id, nil
 }
 
+// CreateIn is Create as a part of an operation with several products, in its transaction.
+func CreateIn(ctx context.Context, queries *store.Queries, details Details, image *Image) (string, error) {
+	// Without a price it is wrong, as if the user had left it empty.
+	details.Price = cmp.Or(details.Price, &Price{})
+	createdAt, err := nextCreation(ctx, queries)
+	if err != nil {
+		return "", err
+	}
+	id := uuid.NewString()
+	return id, saveNew(ctx, queries, store.Product{ID: id, CreatedAt: createdAt}, details, image)
+}
+
 // Update changes a product. The revision is that of GetToChange, of when the user began. It is empty to
 // change what there is now. A nil image leaves the current one.
 func Update(ctx context.Context, db *sql.DB, id, revision string, details Details, image *Image) error {
 	err := events.InTransaction(ctx, db, func(queries *store.Queries) error {
-		current, err := findProduct(ctx, queries, id)
-		if err != nil {
-			return err
-		}
-		if current.IsExample {
-			return saveNew(ctx, queries, current, details, image)
-		}
-		seen, err := readRevision(ctx, queries, current.ID)
-		if revision != "" {
-			seen, err = decodeRevision(ctx, queries, revision)
-		}
-		if err != nil {
-			return err
-		}
-		return save(ctx, queries, current, false, seen, details, image)
+		return UpdateIn(ctx, queries, id, revision, details, image)
 	})
 	if err != nil {
 		return fmt.Errorf("update product %s: %w", id, err)
 	}
 	return nil
+}
+
+// UpdateIn is Update as a part of an operation with several products, in its transaction.
+func UpdateIn(ctx context.Context, queries *store.Queries, id, revision string, details Details, image *Image) error {
+	current, err := findProduct(ctx, queries, id)
+	if err != nil {
+		return err
+	}
+	if current.IsExample {
+		return saveNew(ctx, queries, current, details, image)
+	}
+	seen, err := readRevision(ctx, queries, current.ID)
+	if revision != "" {
+		seen, err = decodeRevision(ctx, queries, revision)
+	}
+	if err != nil {
+		return err
+	}
+	return save(ctx, queries, current, false, seen, details, image)
 }
 
 // Delete takes a product out of the inventory, from where it can be restored. Deleting one
@@ -177,13 +189,13 @@ func (d Details) row(set variables.Set, current store.Product) (store.Product, e
 	if d.Name != nil {
 		row.Name = strings.TrimSpace(*d.Name)
 	}
-	if row.Name == "" || utf8.RuneCountInString(row.Name) > maxNameChars {
-		return store.Product{}, fmt.Errorf("%w: the name must have 1 to %d characters", ErrInvalid, maxNameChars)
+	if row.Name == "" || utf8.RuneCountInString(row.Name) > MaxNameChars {
+		return store.Product{}, fmt.Errorf("%w: the name must have 1 to %d characters", ErrInvalid, MaxNameChars)
 	}
 	if d.Barcode != nil {
 		barcode := barcodes.Normalize(*d.Barcode)
-		if utf8.RuneCountInString(barcode) > maxBarcodeChars {
-			return store.Product{}, fmt.Errorf("%w: the barcode must have up to %d characters", ErrInvalid, maxBarcodeChars)
+		if utf8.RuneCountInString(barcode) > MaxBarcodeChars {
+			return store.Product{}, fmt.Errorf("%w: the barcode must have up to %d characters", ErrInvalid, MaxBarcodeChars)
 		}
 		row.Barcode = nil
 		if barcode != "" {

@@ -13,7 +13,7 @@ import (
 	"pos/internal/store"
 )
 
-const maxQuantity = 1_000_000_000
+const MaxQuantity = 1_000_000_000
 
 // QuantityChange is what the user did with the units of a product.
 type QuantityChange struct {
@@ -50,8 +50,8 @@ func (c *QuantityChange) apply(quantity int64) (int64, error) {
 	default:
 		return 0, fmt.Errorf("%w: unknown change of quantity %q", ErrInvalid, c.Kind)
 	}
-	if quantity < lowest || quantity > maxQuantity {
-		return 0, fmt.Errorf("%w: the quantity must be between %d and %d", ErrInvalid, lowest, maxQuantity)
+	if quantity < lowest || quantity > MaxQuantity {
+		return 0, fmt.Errorf("%w: the quantity must be between %d and %d", ErrInvalid, lowest, MaxQuantity)
 	}
 	return quantity, nil
 }
@@ -59,8 +59,8 @@ func (c *QuantityChange) apply(quantity int64) (int64, error) {
 // checkCount tells whether there can be that many units of a product. After selling more than what was counted
 // there are less than 0, and the user can say that it is right.
 func checkCount(quantity int64) error {
-	if quantity < -maxQuantity || quantity > maxQuantity {
-		return fmt.Errorf("%w: the quantity must be between %d and %d", ErrInvalid, -maxQuantity, maxQuantity)
+	if quantity < -MaxQuantity || quantity > MaxQuantity {
+		return fmt.Errorf("%w: the quantity must be between %d and %d", ErrInvalid, -MaxQuantity, MaxQuantity)
 	}
 	return nil
 }

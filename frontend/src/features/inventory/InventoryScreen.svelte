@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { ArchiveRestore, PackagePlus, Plus, Trash2 } from '@lucide/svelte'
+  import { ArchiveRestore, FileSpreadsheet, PackagePlus, Plus, Trash2 } from '@lucide/svelte'
   import type { Product } from '$contract'
   import { network } from '$features/devices'
   import { i18n } from '$shared/i18n/i18n.svelte'
@@ -95,6 +95,7 @@
       label={t.deleted}
       href={hrefTo(paths.deletedProducts)}
     />
+    <Button iconOnly="right" Icon={FileSpreadsheet} action="excel" label={i18n.t.excel.open} href={hrefTo(paths.excel)} />
   {/snippet}
   {#snippet card(product)}
     <ProductCard

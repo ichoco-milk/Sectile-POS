@@ -18,6 +18,27 @@ WHERE day = sqlc.arg(day)
 ORDER BY sold_at DESC, ticket_number DESC
 LIMIT sqlc.arg(page_size) OFFSET sqlc.arg(skip);
 
+-- name: ListSalesBetween :many
+-- Those from one day to another, both included, in the order in which they were made.
+SELECT sales.*,
+       CAST((SELECT sum(quantity * price_cents) FROM sale_items WHERE sale_id = sales.id) AS INTEGER) AS total_cents,
+       CAST((SELECT coalesce(sum(amount_cents), 0) FROM payments WHERE sale_id = sales.id AND method = 'cash') AS INTEGER) AS cash_cents,
+       CAST((SELECT coalesce(sum(amount_cents), 0) FROM payments WHERE sale_id = sales.id AND method = 'transfer') AS INTEGER) AS transfer_cents,
+       CAST((SELECT coalesce(sum(amount_cents), 0) FROM payments WHERE sale_id = sales.id) AS INTEGER) AS paid_cents
+FROM sales
+WHERE day BETWEEN sqlc.arg(first_day) AND sqlc.arg(last_day)
+ORDER BY day, sold_at, ticket_number;
+
+-- name: ListItemsBetween :many
+-- What was sold from one day to another, both included, in the same order. A product that was deleted still has its barcode.
+SELECT sales.ticket_letter, sales.ticket_number, sales.sold_at, sales.day, sales.cancelled_at,
+       sale_items.name, sale_items.quantity, sale_items.price_cents,
+       (SELECT barcode FROM products
+        WHERE id = coalesce((SELECT root_id FROM joined_records WHERE record_id = sale_items.product_id), sale_items.product_id)) AS barcode
+FROM sales JOIN sale_items ON sale_items.sale_id = sales.id
+WHERE day BETWEEN sqlc.arg(first_day) AND sqlc.arg(last_day)
+ORDER BY day, sold_at, ticket_number, sale_items.position;
+
 -- name: CountSalesOfDay :one
 SELECT count(*) AS total, count(cancelled_at) AS cancelled FROM sales WHERE day = ?;
 

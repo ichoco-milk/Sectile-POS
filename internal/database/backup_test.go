@@ -83,11 +83,30 @@ func TestOnlyTheLastBackupsAreKept(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := deleteOldBackups(dir); err != nil {
+	if err := deleteOldBackups(dir, backupPattern); err != nil {
 		t.Fatal(err)
 	}
 	want := []string{"mine.db", "pos-v010.db", "pos-v011.db", "pos-v012.db", "pos-v013.db", "pos-v100.db"}
 	if got := listFolder(t, dir); !slices.Equal(got, want) {
 		t.Errorf("got %q, want %q", got, want)
+	}
+}
+
+func TestOnlyTheLastCopiesOfEachReasonStay(t *testing.T) {
+	dir := t.TempDir()
+	connection := NewConnection(filepath.Join(dir, "pos.db"), "pc")
+	t.Cleanup(func() { connection.Close() })
+	if err := connection.BackUp(t.Context(), "before-linking"); err != nil {
+		t.Fatal(err)
+	}
+	for range 7 {
+		if err := connection.BackUp(t.Context(), "before-import"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for pattern, want := range map[string]int{"pos-before-import-*.db": 5, "pos-before-linking-*.db": 1} {
+		if found, _ := filepath.Glob(filepath.Join(dir, backupFolder, pattern)); len(found) != want {
+			t.Errorf("%s: %d copies, want %d", pattern, len(found), want)
+		}
 	}
 }

@@ -138,7 +138,7 @@ func TestCreateRejectsInvalidDetails(t *testing.T) {
 		"no name":           {Price: price},
 		"blank name":        {Name: new(" "), Price: price},
 		"negative quantity": {Name: new("Lápiz"), Price: price, Quantity: &QuantityChange{QuantityMove, -1}},
-		"huge quantity":     {Name: new("Lápiz"), Price: price, Quantity: &QuantityChange{QuantityCount, maxQuantity + 1}},
+		"huge quantity":     {Name: new("Lápiz"), Price: price, Quantity: &QuantityChange{QuantityCount, MaxQuantity + 1}},
 		"unknown change":    {Name: new("Lápiz"), Price: price, Quantity: &QuantityChange{"double", 2}},
 		"negative cost":     {Name: new("Lápiz"), Price: &Price{CostCents: new(int64(-1)), Formula: "1"}},
 		"huge cost":         {Name: new("Lápiz"), Price: &Price{CostCents: new(int64(formula.MaxCents + 1)), Formula: "1"}},
@@ -375,7 +375,7 @@ func TestSearch(t *testing.T) {
 			t.Errorf("%q gives %d products, %v; want %d", tt.search, len(page.Products), err, tt.want)
 		}
 	}
-	if _, err := List(t.Context(), db, strings.Repeat("a", maxNameChars+1), 1); !errors.Is(err, ErrInvalid) {
+	if _, err := List(t.Context(), db, strings.Repeat("a", MaxNameChars+1), 1); !errors.Is(err, ErrInvalid) {
 		t.Errorf("err = %v, want ErrInvalid", err)
 	}
 
@@ -436,7 +436,7 @@ func TestBarcodes(t *testing.T) {
 		}
 	}
 
-	details.Barcode = new(strings.Repeat("1", maxBarcodeChars+1))
+	details.Barcode = new(strings.Repeat("1", MaxBarcodeChars+1))
 	if _, err := Create(t.Context(), db, details, nil); !errors.Is(err, ErrInvalid) {
 		t.Errorf("long barcode: err = %v, want ErrInvalid", err)
 	}

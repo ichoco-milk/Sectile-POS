@@ -105,6 +105,7 @@ test('everything fits in the title bar of the smallest window', async ({ page })
     'inventory',
     'inventory/product',
     'inventory/separate',
+    'inventory/excel',
     'inventory/deleted',
     'variables',
     'devices',

@@ -37,7 +37,7 @@ func backUp(ctx context.Context, db *sql.DB, path string, version int) error {
 	slog.Info("database backed up", "path", target, "duration", time.Since(start))
 
 	// The new copy is there, so this is no reason to stop.
-	if err := deleteOldBackups(dir); err != nil {
+	if err := deleteOldBackups(dir, backupPattern); err != nil {
 		slog.Warn("old backups not deleted", "error", err)
 	}
 	return nil
@@ -52,14 +52,15 @@ func makeBackupFolder(path string) (string, error) {
 	return dir, nil
 }
 
-func deleteOldBackups(dir string) error {
+// deleteOldBackups leaves the newest ones of those whose name matches the pattern.
+func deleteOldBackups(dir, pattern string) error {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		return err
 	}
 	var names []string
 	for _, entry := range entries {
-		if matches, _ := filepath.Match(backupPattern, entry.Name()); matches {
+		if matches, _ := filepath.Match(pattern, entry.Name()); matches {
 			names = append(names, entry.Name())
 		}
 	}

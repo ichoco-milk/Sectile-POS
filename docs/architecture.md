@@ -30,6 +30,7 @@ it manages is `products`.
 | Devices | The PCs that share the data, and copying it between them | `internal/devices`, `internal/replication`, `internal/network` | `features/devices` |
 | Review | What the user has to decide, because two PCs said different things or added the same product | `internal/conflicts`, `internal/merge` | `features/review`, `features/merge` |
 | Variables | The named pieces that the formulas of prices share, and the field to write formulas | `internal/variables`, `internal/formula` | `features/variables` |
+| Excel | Taking the products and the sales to files of Excel, and bringing the products back | `internal/excel`, `internal/xlsx` | `features/excel` |
 | Backup | The copies of the data in another place, coming back to one, and repairing a damaged database | `internal/backup`, `internal/rebuild` | `features/backup` |
 | Logs | The technical record of both sides | `internal/applog` | `features/logs` |
 | Updates | Finding a newer version of the app, and installing it | `internal/updates` | `features/updates` |
@@ -143,6 +144,8 @@ Any of them can take another one out, or leave. Both go on with the data that th
 | `internal/qr` | Draws a QR. Pure | nothing |
 | `internal/secrets` | Encrypts what only this user of Windows may read | nothing |
 | `internal/formula` | Parser and calculator of formulas. Pure: no database, no HTTP | nothing |
+| `internal/excel` | Writes the files with the data, and plans and does an import | `xlsx`, `products`, `sales`, `variables`, `formula`, `barcodes`, `events`, `store` |
+| `internal/xlsx` | Reads and writes files of Excel, without libraries of others. Knows nothing about the shop. No database | nothing |
 | `internal/barcodes` | Reads barcodes and asks websites about them. No database | nothing |
 | `internal/updates` | Asks GitHub for the last release, downloads its installer and runs it. No database | nothing |
 | `internal/rebuild` | Makes the tables again from the events, and recovers what can be read of a damaged file | `replication`, `products`, `photos`, `devices`, `events`, `database`, `store` |

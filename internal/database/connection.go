@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"sync"
@@ -92,7 +93,8 @@ func (c *Connection) OpenBeside(ctx context.Context, name string) (*sql.DB, erro
 	return Open(ctx, filepath.Join(c.Folder(), name), c.deviceID)
 }
 
-// BackUp keeps a copy of the database, as it is, in the folder of backups. Its name says why.
+// BackUp keeps a copy of the database, as it is, in the folder of backups. Its name says why, and only the last ones with that
+// reason stay.
 func (c *Connection) BackUp(ctx context.Context, reason string) error {
 	db, err := c.Get(ctx)
 	if err != nil {
@@ -102,7 +104,14 @@ func (c *Connection) BackUp(ctx context.Context, reason string) error {
 	if err != nil {
 		return err
 	}
-	return Copy(ctx, db, filepath.Join(dir, backupNameNow(reason)))
+	if err := Copy(ctx, db, filepath.Join(dir, backupNameNow(reason))); err != nil {
+		return err
+	}
+	// The new copy is there, so this is no reason to stop.
+	if err := deleteOldBackups(dir, "pos-"+reason+"-*.db"); err != nil {
+		slog.Warn("old backups not deleted", "reason", reason, "error", err)
+	}
+	return nil
 }
 
 func backupNameNow(reason string) string {

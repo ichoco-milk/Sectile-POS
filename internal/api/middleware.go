@@ -24,8 +24,12 @@ type databaseHandler func(w http.ResponseWriter, r *http.Request, db *sql.DB)
 // withDatabase answers with an error if the database cannot be opened, and bounds how
 // long the handler may use it.
 func withDatabase(logger *slog.Logger, connection *database.Connection, next databaseHandler) http.Handler {
+	return withDatabaseFor(databaseTimeout, logger, connection, next)
+}
+
+func withDatabaseFor(timeout time.Duration, logger *slog.Logger, connection *database.Connection, next databaseHandler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		ctx, cancel := context.WithTimeout(r.Context(), databaseTimeout)
+		ctx, cancel := context.WithTimeout(r.Context(), timeout)
 		defer cancel()
 
 		err := connection.Use(ctx, func(db *sql.DB) { next(w, r.WithContext(ctx), db) })
