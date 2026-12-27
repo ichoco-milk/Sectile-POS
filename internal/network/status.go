@@ -76,7 +76,7 @@ func (n *Node) Status(ctx context.Context, db *sql.DB) (Status, error) {
 	status.IsFindable, status.Arrivals = !n.isHidden, n.arrivals
 	if n.request != nil {
 		status.Request = &Request{
-			Name: n.request.name, Code: n.request.code, ExpiresAt: n.request.expiresAt, IsMerging: n.request.isMerging,
+			DeviceID: n.request.id, Name: n.request.name, Code: n.request.code, ExpiresAt: n.request.expiresAt, IsMerging: n.request.isMerging,
 		}
 		// The user may have given it another one when it was in the network.
 		if i := slices.IndexFunc(status.Former, func(former devices.Device) bool { return former.ID == n.request.id }); i >= 0 {

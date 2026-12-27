@@ -14,6 +14,7 @@ import (
 	"net/netip"
 	"os"
 	"path/filepath"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -243,8 +244,136 @@ func TestBothAskAtOnce(t *testing.T) {
 	if _, err := high.EnterCode(t.Context(), highCode); !errors.Is(err, ErrPairingEnded) {
 		t.Errorf("got the error %v, want ErrPairingEnded", err)
 	}
-	if err := high.Pair(t.Context(), low.identity.ID); !errors.Is(err, ErrBusy) {
-		t.Errorf("got the error %v, want ErrBusy", err)
+	// Asking again from the PC that shows the code does not take it away.
+	if err := high.Pair(t.Context(), low.identity.ID); !errors.Is(err, ErrCodeIsHere) {
+		t.Errorf("got the error %v, want ErrCodeIsHere", err)
+	}
+	if isLinked, err := low.EnterCode(t.Context(), high.status().Request.Code); err != nil || !isLinked {
+		t.Errorf("got %t, %v, want them linked", isLinked, err)
+	}
+}
+
+// Whoever wins, one PC shows the code and the other one waits for it.
+func TestBothAskAtTheSameInstant(t *testing.T) {
+	t.Parallel()
+	for range 20 {
+		lan := newLAN(t)
+		first, second := lan.add("Caja 1"), lan.add("Caja 2")
+		first.find(second)
+		second.find(first)
+		start, errs := make(chan struct{}), [2]chan error{make(chan error, 1), make(chan error, 1)}
+		for i, pcs := range [][2]*testPC{{first, second}, {second, first}} {
+			go func() {
+				<-start
+				errs[i] <- pcs[0].Pair(t.Context(), pcs[1].identity.ID)
+			}()
+		}
+		close(start)
+		asking, showing := first, second
+		askingErr, showingErr := <-errs[0], <-errs[1]
+		if askingErr != nil {
+			asking, showing, askingErr, showingErr = second, first, showingErr, askingErr
+		}
+		if askingErr != nil || !errors.Is(showingErr, ErrCodeIsHere) {
+			t.Fatalf("got the errors %v and %v, want none and ErrCodeIsHere", askingErr, showingErr)
+		}
+		if isLinked, err := asking.EnterCode(t.Context(), showing.status().Request.Code); err != nil || !isLinked {
+			t.Fatalf("got %t, %v, want them linked", isLinked, err)
+		}
+		first.turnOff()
+		second.turnOff()
+	}
+}
+
+// block makes the firewall of a PC drop what comes from another one, except the answers to its own questions.
+func block(blocked, other *testPC) {
+	other.mu.Lock()
+	defer other.mu.Unlock()
+	other.around = func() []netip.AddrPort { return nil }
+	other.dial = func(ctx context.Context, network, address string) (net.Conn, error) {
+		if address != blocked.tcpAddress() {
+			return (&net.Dialer{}).DialContext(ctx, network, address)
+		}
+		<-ctx.Done()
+		return nil, ctx.Err()
+	}
+}
+
+func TestPCThatTakesNoConnections(t *testing.T) {
+	t.Parallel()
+	lan := newLAN(t)
+	blocked, other := lan.add("Caja 1"), lan.add("Caja 2")
+	block(blocked, other)
+	pen := blocked.createProduct("Lapicera", nil)
+	blocked.find(other)
+
+	// It has Equipos open, so it connects from there.
+	stopLooking := make(chan struct{})
+	var looking sync.WaitGroup
+	looking.Go(func() {
+		for {
+			select {
+			case <-stopLooking:
+				return
+			case <-time.After(20 * time.Millisecond):
+				blocked.Nearby()
+			}
+		}
+	})
+	code := other.askForCodeOf(blocked)
+	close(stopLooking)
+	looking.Wait()
+	if isLinked, err := other.EnterCode(t.Context(), code); err != nil || !isLinked {
+		t.Fatalf("got %t, %v, want them linked", isLinked, err)
+	}
+	other.waitForQuantity(pen, 10)
+	other.sell(pen)
+	blocked.waitForQuantity(pen, 9)
+}
+
+func TestPCThatIsBlocked(t *testing.T) {
+	t.Parallel()
+	lan := newLAN(t)
+	blocked, other := lan.add("Caja 1"), lan.add("Caja 2")
+	block(blocked, other)
+	// It is heard, but it does not understand that it has to connect from there, as one with an older version.
+	blocked.mu.Lock()
+	blocked.isOffering = true
+	blocked.mu.Unlock()
+	blocked.find(other)
+	other.find(blocked)
+	var asking sync.WaitGroup
+	var err error
+	asking.Go(func() { err = other.Pair(t.Context(), blocked.identity.ID) })
+	done := make(chan struct{})
+	go func() { asking.Wait(); close(done) }()
+	for isOver := false; !isOver; {
+		blocked.Nearby()
+		select {
+		case <-done:
+			isOver = true
+		case <-time.After(20 * time.Millisecond):
+		}
+	}
+	if !errors.Is(err, ErrBlocked) {
+		t.Errorf("got the error %v, want ErrBlocked", err)
+	}
+	if blocked.status().Request != nil {
+		t.Error("it shows a code that nobody is waiting for")
+	}
+}
+
+func TestOffersThatNobodyWants(t *testing.T) {
+	t.Parallel()
+	lan := newLAN(t)
+	first, second := lan.add("Caja 1"), lan.add("Caja 2")
+	address := first.find(second).address
+	conn, err := first.connect(t.Context(), address, second.identity.ID, forPairingBack)
+	first.check(err)
+	defer conn.Close()
+	var greeting hello
+	if err := readMessage(conn, maxHelloBytes, &greeting); err == nil {
+		t.Errorf("got the greeting %+v from a PC that asked for nothing", greeting)
 	}
 }
 

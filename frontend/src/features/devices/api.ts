@@ -11,7 +11,7 @@ import type {
 import { getJson, request } from '$shared/api/client'
 
 /** More than what the backend waits for another PC. */
-const DEVICE_TIMEOUT_MS = 15_000
+const DEVICE_TIMEOUT_MS = 25_000
 
 /** Windows waits for the user, who may be reading its question. */
 const FIREWALL_TIMEOUT_MS = 5 * 60_000

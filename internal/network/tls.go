@@ -19,6 +19,8 @@ import (
 const (
 	forSync    = "pos-sync"
 	forPairing = "pos-pairing"
+	// forPairingBack is as forPairing, but the PC that shows the code is the one that connects.
+	forPairingBack = "pos-pairing-back"
 )
 
 // newTLSConfig returns one with which both sides prove which PC they are, and nobody else can read what they say. The
@@ -38,7 +40,7 @@ func newTLSConfig(identity devices.Identity) (*tls.Config, error) {
 	return &tls.Config{
 		MinVersion:             tls.VersionTLS13,
 		Certificates:           []tls.Certificate{{Certificate: [][]byte{certificate}, PrivateKey: signer}},
-		NextProtos:             []string{forSync, forPairing},
+		NextProtos:             []string{forSync, forPairing, forPairingBack},
 		SessionTicketsDisabled: true,
 		ClientAuth:             tls.RequireAnyClientCert,
 		// There is no authority to verify the certificate with. TLS still checks that the other side has its key.

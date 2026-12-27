@@ -30,6 +30,8 @@ const (
 var (
 	// ErrBusy means that the other PC is being linked with another one.
 	ErrBusy = errors.New("the PC is busy with another link")
+	// ErrCodeIsHere means that both PCs asked each other, and that this one is the one that shows the code.
+	ErrCodeIsHere = errors.New("the code is in this PC")
 	// ErrLocked means that there were too many wrong codes. Opening the app again in that PC unlocks it.
 	ErrLocked = errors.New("the PC takes no more codes")
 	// ErrIncompatible means that one of the two PCs has to be updated.
@@ -40,6 +42,9 @@ var (
 	ErrOtherNetwork = errors.New("each PC is in a network of its own")
 	// ErrNotReady means that one of the PCs has got nothing yet from the network that it is in.
 	ErrNotReady = errors.New("one of the PCs is still waiting for the data of its network")
+
+	// errCrossed means that both PCs asked each other at once, and that the other one goes on.
+	errCrossed = fmt.Errorf("%w: it asked this one for a code at the same time", ErrBusy)
 )
 
 // request is another PC that asks to be linked with this one, which shows a code meanwhile.
@@ -67,6 +72,10 @@ type pairing struct {
 	// ctx ends with the pairing, and with it whatever is being done.
 	ctx    context.Context
 	cancel context.CancelFunc
+	// offers are the connections of the other PC, if this one could not connect with it.
+	offers chan *tls.Conn
+	// isWaiting tells that one of them is welcome. The mu of the node protects it.
+	isWaiting bool
 
 	// busy is held by whoever is using the fields below.
 	busy sync.Mutex
@@ -83,9 +92,11 @@ type pairing struct {
 // pairMessage is one of those that link two PCs. It has only one of the fields, or none to say that all is well.
 type pairMessage struct {
 	Refusal refusal `json:"refusal,omitempty"`
-	Share   []byte  `json:"share,omitempty"`
-	Tag     []byte  `json:"tag,omitempty"`
-	IsWrong bool    `json:"isWrong,omitempty"`
+	// IsCrossed tells that the refusal is because this PC is asking the other one for a code.
+	IsCrossed bool   `json:"isCrossed,omitempty"`
+	Share     []byte `json:"share,omitempty"`
+	Tag       []byte `json:"tag,omitempty"`
+	IsWrong   bool   `json:"isWrong,omitempty"`
 	// State goes only once the code is right.
 	State *pairState `json:"state,omitempty"`
 	// Batch are events that the other PC lacks, if both have data. After the last one there is a message without anything.
@@ -176,25 +187,33 @@ func decideLink(first, second pairState) (letsIn, mustMerge bool, err error) {
 
 // Request is what the user has to see in the PC that is asked to link.
 type Request struct {
-	// Name is that of the PC where the code has to be written.
-	Name string
-	Code string
+	// DeviceID is that of the PC where the code has to be written.
+	DeviceID string
+	Name     string
+	Code     string
 	// ExpiresAt is when the code can no longer be used.
 	ExpiresAt time.Time
 	// IsMerging tells that the code was right, and that the user has to go on in the other PC.
 	IsMerging bool
 }
 
-// Pair asks a PC that was found to show a code. EnterCode comes next.
+// Pair asks a PC that was found to show a code. EnterCode comes next, unless it returns ErrCodeIsHere.
 func (n *Node) Pair(ctx context.Context, id string) error {
+	if n.isShowingCodeTo(id) {
+		return ErrCodeIsHere
+	}
 	n.CancelPairing()
 	n.mu.Lock()
+	if n.request != nil && n.request.id == id {
+		n.mu.Unlock()
+		return ErrCodeIsHere // It came while the former was being canceled.
+	}
 	other, isThere := n.nearby[id]
 	if !isThere {
 		n.mu.Unlock()
 		return ErrNotFound
 	}
-	asked := &pairing{otherPC: otherPC{id: id, address: other.address, info: other.Info}}
+	asked := &pairing{otherPC: otherPC{id: id, address: other.address, info: other.Info}, offers: make(chan *tls.Conn)}
 	asked.ctx, asked.cancel = context.WithCancel(context.Background())
 	replaced := n.pairing
 	n.pairing = asked
@@ -202,14 +221,42 @@ func (n *Node) Pair(ctx context.Context, id string) error {
 	if replaced != nil {
 		n.endPairing(replaced) // It is another request that came at the same time.
 	}
-	return asked.use(ctx, func(ctx context.Context) error {
+	n.logger.Info("asking for a code", "device", id, "name", asked.info.Name, "address", asked.address)
+	start := time.Now()
+	err := asked.use(ctx, func(ctx context.Context) error {
 		var err error
 		if asked.conn, err = n.askForCode(ctx, asked); err != nil {
+			if errors.Is(err, errCrossed) {
+				n.waitForRequest(ctx)
+			}
 			n.closePairing(asked)
 			return fmt.Errorf("ask %s for a code: %w", asked.address, err)
 		}
 		return nil
 	})
+	if err != nil {
+		if n.isShowingCodeTo(id) {
+			return ErrCodeIsHere
+		}
+		return err
+	}
+	n.logger.Info("the other PC shows a code", "device", id, "duration", time.Since(start))
+	return nil
+}
+
+func (n *Node) isShowingCodeTo(id string) bool {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	return n.request != nil && n.request.id == id
+}
+
+// waitForRequest gives the other PC, which asked this one at the same time, a moment to get here. That ends the pairing of
+// this one, and with it the context.
+func (n *Node) waitForRequest(ctx context.Context) {
+	select {
+	case <-ctx.Done():
+	case <-time.After(n.timing.handshake):
+	}
 }
 
 // use runs something while nobody else is using the pairing. It fails if the pairing ends meanwhile.
@@ -241,9 +288,9 @@ func (n *Node) usePairing(ctx context.Context, run func(ctx context.Context, ask
 }
 
 func (n *Node) askForCode(ctx context.Context, asked *pairing) (*tls.Conn, error) {
-	conn, err := n.connect(ctx, asked.address, asked.id, forPairing)
+	conn, err := n.reach(ctx, asked)
 	if err != nil {
-		return nil, fmt.Errorf("%w: %w", ErrNotFound, err)
+		return nil, err
 	}
 	defer context.AfterFunc(ctx, func() { conn.Close() })()
 	n.mu.Lock()
@@ -257,12 +304,125 @@ func (n *Node) askForCode(ctx context.Context, asked *pairing) (*tls.Conn, error
 	)
 	if err == nil {
 		err = answer.Refusal.err()
+		if answer.IsCrossed {
+			err = errCrossed
+		}
 	}
 	if err != nil {
 		conn.Close()
 		return nil, err
 	}
 	return conn, nil
+}
+
+// reach opens the connection with the PC that has to show a code. The firewall of that one may not let it in, although it
+// lets the answers to its own questions in. So with those this PC also asks it to connect from there.
+func (n *Node) reach(ctx context.Context, asked *pairing) (*tls.Conn, error) {
+	start := time.Now()
+	ctx, cancel := context.WithTimeout(ctx, n.timing.reach)
+	defer cancel()
+	type result struct {
+		conn *tls.Conn
+		err  error
+	}
+	direct := make(chan result, 1)
+	go func() {
+		conn, err := n.connect(ctx, asked.address, asked.id, forPairing)
+		direct <- result{conn, err}
+	}()
+	defer n.setWaiting(asked, false)
+
+	pending := direct
+	detour := time.After(n.timing.detour)
+	var directErr error
+	for {
+		select {
+		case got := <-pending:
+			if got.err == nil {
+				return got.conn, nil
+			}
+			directErr, pending = got.err, nil
+			n.setWaiting(asked, true)
+		case <-detour:
+			n.setWaiting(asked, true)
+		case conn := <-asked.offers:
+			if pending != nil {
+				cancel()
+				if got := <-direct; got.err == nil {
+					got.conn.Close()
+				}
+			}
+			n.logger.Info("the other PC connected with this one instead", "device", asked.id, "duration", time.Since(start))
+			return conn, nil
+		case <-ctx.Done():
+			if pending != nil {
+				got := <-direct
+				if got.err == nil {
+					got.conn.Close()
+				}
+				directErr = errors.Join(ctx.Err(), got.err)
+			}
+			if n.heardSince(asked.id, start) && !errors.Is(directErr, errOtherPC) {
+				return nil, fmt.Errorf("%w: %w", ErrBlocked, directErr)
+			}
+			return nil, fmt.Errorf("%w: %w", ErrNotFound, directErr)
+		}
+	}
+}
+
+func (n *Node) setWaiting(asked *pairing, isWaiting bool) {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	asked.isWaiting = isWaiting
+}
+
+func (n *Node) heardSince(id string, start time.Time) bool {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	pc, isThere := n.nearby[id]
+	return isThere && pc.heardAt.After(start)
+}
+
+// takeOffer gives the connection to the pairing that waits for it, and returns once that one is over.
+func (n *Node) takeOffer(conn *tls.Conn, id string) error {
+	n.mu.Lock()
+	asked := n.pairing
+	isWelcome := asked != nil && asked.id == id && asked.isWaiting
+	n.mu.Unlock()
+	if !isWelcome {
+		return errors.New("nobody was waiting for its code")
+	}
+	select {
+	case asked.offers <- conn:
+		<-asked.ctx.Done()
+	case <-asked.ctx.Done():
+	case <-time.After(n.timing.handshake):
+		// This PC could connect with the other one in the end.
+	}
+	return nil
+}
+
+// offerCode connects with a PC that cannot connect with this one, and shows it a code. It expects mu to be held. As anybody
+// can send that packet, it counts only while the user is looking for PCs here.
+func (n *Node) offerCode(id string, address netip.AddrPort) {
+	if n.isOffering || n.request != nil || !time.Now().Before(n.scanUntil) {
+		return
+	}
+	n.isOffering = true
+	ctx := n.ctx
+	n.group.Go(func() {
+		conn, err := n.connect(ctx, address, id, forPairingBack)
+		if err == nil {
+			err = n.showCode(ctx, conn, id)
+			conn.Close()
+		}
+		if err != nil && ctx.Err() == nil {
+			n.logger.Info("connection ended", "to", address, "device", id, "reason", err)
+		}
+		n.mu.Lock()
+		defer n.mu.Unlock()
+		n.isOffering = false
+	})
 }
 
 // EnterCode links both PCs if the code is the one that the other shows. After ErrWrongCode the user can try again, and
@@ -525,13 +685,14 @@ func (n *Node) showCode(ctx context.Context, conn *tls.Conn, id string) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	shown := &request{id: id, name: peer.Info.Name, code: newCode(), expiresAt: time.Now().Add(n.timing.codeLife), cancel: cancel}
-	refusal, replaced := n.show(shown, id, peer)
+	refusal, isCrossed, replaced := n.show(shown, id, peer)
 	if replaced != nil {
 		n.endPairing(replaced)
 	}
 	if refusal != "" {
-		return errors.Join(fmt.Errorf("a code was refused: %s", refusal), writeMessage(conn, pairMessage{Refusal: refusal}))
+		return errors.Join(fmt.Errorf("a code was refused: %s", refusal), writeMessage(conn, pairMessage{Refusal: refusal, IsCrossed: isCrossed}))
 	}
+	n.logger.Info("showing a code", "device", id, "name", peer.Info.Name, "from", remote)
 	defer context.AfterFunc(ctx, func() { conn.Close() })()
 
 	err = errors.Join(conn.SetDeadline(shown.expiresAt), writeMessage(conn, pairMessage{}))
@@ -557,27 +718,31 @@ func newCode() string {
 }
 
 // show puts a code on the screen of this PC, or returns why it does not. If this PC was asking the same one for a code,
-// it also returns that pairing, which has to end.
-func (n *Node) show(shown *request, id string, peer hello) (refusal, *pairing) {
+// it also returns that pairing, which has to end. isCrossed tells that this PC goes on with its own instead.
+func (n *Node) show(shown *request, id string, peer hello) (refused refusal, isCrossed bool, replaced *pairing) {
 	n.mu.Lock()
 	defer n.mu.Unlock()
 	if peer.Protocol != protocol {
-		return "protocol", nil
+		return "protocol", false, nil
 	}
 	if n.wrongCodes >= maxWrongCodes {
-		return "locked", nil
+		return "locked", false, nil
 	}
-	replaced := n.pairing
+	replaced = n.pairing
 	// If two people link the same PCs at once, only one of them goes on.
 	if replaced != nil && (replaced.id != id || n.identity.ID < id) {
-		return "busy", nil
+		return "busy", replaced.id == id, nil
 	}
 	n.pairing = nil
 	if n.request != nil {
-		return "busy", replaced
+		return "busy", false, replaced
 	}
 	n.request = shown
-	return "", replaced
+	select {
+	case n.requested <- struct{}{}:
+	default: // Nobody has heard of the one before yet.
+	}
+	return "", false, replaced
 }
 
 func (n *Node) checkCodes(ctx context.Context, conn *tls.Conn, shown *request, other otherPC) error {
@@ -604,6 +769,7 @@ func (n *Node) checkCodes(ctx context.Context, conn *tls.Conn, shown *request, o
 			n.mu.Lock()
 			n.wrongCodes++
 			n.mu.Unlock()
+			n.logger.Info("wrong code", "device", other.id, "try", number+1)
 			if err := writeMessage(conn, pairMessage{IsWrong: true}); err != nil {
 				return fmt.Errorf("%w: %w", ErrPairingEnded, err)
 			}

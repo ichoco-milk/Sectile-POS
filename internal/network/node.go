@@ -28,6 +28,8 @@ var (
 	ErrInvalidAddress = errors.New("the address must be an IP such as 192.168.1.20")
 	// ErrNotFound means that no PC answers, or that it is not one of those that were found.
 	ErrNotFound = errors.New("the PC was not found")
+	// ErrBlocked means that the PC is there, but takes no connections. Its firewall does not let them in.
+	ErrBlocked = errors.New("the PC takes no connections")
 )
 
 // timing is how long things take. The tests cannot wait as long as a person.
@@ -41,6 +43,9 @@ type timing struct {
 	scanLength time.Duration
 	findLength time.Duration
 	handshake  time.Duration
+	// detour is how long a PC has to take a connection before it is asked to connect with this one instead, and reach is
+	// how long both ways have.
+	detour, reach time.Duration
 	// yield is how long one of the two PCs waits for the other one to connect.
 	yield time.Duration
 	// ping is how often a PC shows that it is there, and silence is when it is taken for gone.
@@ -60,7 +65,7 @@ type timing struct {
 
 var normalTiming = timing{
 	tick: 500 * time.Millisecond, scan: 2 * time.Second, search: 10 * time.Second, scanLength: 7 * time.Second,
-	findLength: 3 * time.Second, handshake: 5 * time.Second, yield: 2 * time.Second, ping: 5 * time.Second,
+	findLength: 3 * time.Second, handshake: 5 * time.Second, detour: time.Second, reach: 8 * time.Second, yield: 2 * time.Second, ping: 5 * time.Second,
 	silence: 15 * time.Second, retry: 5 * time.Second, maxRetry: time.Minute, compare: 10 * time.Minute, farewell: 3 * time.Second,
 	codeLife: 2 * time.Minute, decision: 30 * time.Minute, saving: 2 * time.Minute,
 }
@@ -89,6 +94,8 @@ type Node struct {
 	// talkEnded tells that there is one talk less.
 	talkEnded chan struct{}
 	doubts    chan struct{}
+	// requested tells that this PC started to show a code.
+	requested chan struct{}
 	// isBlind tells that the database could not be read the last time, and nextLook is when to try to open it again. Only
 	// the ticks use them.
 	isBlind  bool
@@ -125,6 +132,8 @@ type Node struct {
 
 	request *request
 	pairing *pairing
+	// isOffering tells that this PC is connecting with one that wants its code, or already showing it that way.
+	isOffering bool
 	// wrongCodes are those since the app was opened, or since the last time that one was right.
 	wrongCodes int
 }
@@ -173,13 +182,17 @@ func New(connection *database.Connection, identity devices.Identity, address net
 		connection: connection, identity: identity, info: devices.ReadInfo(), logger: logger, openedAt: time.Now(),
 		address: address, timing: normalTiming, tls: config,
 		hurried: make(chan struct{}, 1), leaving: make(chan struct{}), talkEnded: make(chan struct{}, 1), doubts: make(chan struct{}, 1),
-		around: around, dial: (&net.Dialer{}).DialContext,
+		requested: make(chan struct{}, 1),
+		around:    around, dial: (&net.Dialer{}).DialContext,
 		links: make(map[string]*link), nearby: make(map[string]Nearby), images: make(map[string]bool),
 	}, nil
 }
 
 // Doubts tells when another PC has the same events and shows something else, so the tables of one of the two are wrong.
 func (n *Node) Doubts() <-chan struct{} { return n.doubts }
+
+// Requested tells when this PC starts to show a code, which the user may not be looking at.
+func (n *Node) Requested() <-chan struct{} { return n.requested }
 
 // Start connects this PC with those of its network, until the function that it returns is called. That one waits a
 // moment for the last changes to be copied.
@@ -557,6 +570,8 @@ func (n *Node) serve(ctx context.Context, conn *tls.Conn) error {
 		return n.talk(ctx, conn, id, false)
 	case forPairing:
 		return n.showCode(ctx, conn, id)
+	case forPairingBack:
+		return n.takeOffer(conn, id)
 	default:
 		return errors.New("the other PC did not say what the connection is for")
 	}

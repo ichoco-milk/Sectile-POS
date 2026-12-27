@@ -10,7 +10,7 @@ export const devices = {
       ? 'Hay 1 cambio que todavía no está en otra PC. Se copia solo cuando otra se conecta.'
       : `Hay ${count.toLocaleString('es')} cambios que todavía no están en otra PC. Se copian solos cuando otra se conecta.`,
   removed:
-    'Otra PC quitó a esta de la red. Tiene todos los datos hasta ese momento y podés seguir vendiendo, pero ya no los comparte. Si fue un error, escaneá y volvé a unirlas.',
+    'Otra PC quitó a esta de la red. Tiene todos los datos hasta ese momento y podés seguir vendiendo, pero ya no los comparte. Si fue un error, volvé a unirlas.',
   removedShort: 'Fuera de la red',
   removedUnshared: (count: number) =>
     count === 1
@@ -31,7 +31,7 @@ export const devices = {
     connected: () => 'Conectada',
     closed: (ago: string) => `Tiene el POS cerrado. Vista ${ago}`,
     silent: (ago: string) => (ago ? `No responde. Vista ${ago}` : 'Todavía no se conectó'),
-    unlinked: () => 'Ya no reconoce a esta PC. Escaneá y volvé a unirlas.',
+    unlinked: () => 'Ya no reconoce a esta PC. Volvé a unirlas.',
     older: () => 'Tiene una versión vieja del POS. Actualizala para que se conecten.',
     newer: () => 'Tiene una versión más nueva del POS. Actualizá el de esta PC para que se conecten.',
   },
@@ -66,7 +66,7 @@ export const devices = {
 
   helpTitle: '¿No aparece?',
   help: 'Abrí el POS en esa PC y entrá en Equipos. Las dos tienen que estar en la misma red: el wifi de invitados suele separarlas.',
-  firewall: 'Windows puede estar bloqueando la conexión con otras PCs. Permitila en las dos.',
+  firewall: 'Windows puede estar bloqueando la conexión de otras PCs con esta. Permitila para poder unirlas.',
   openFirewall: 'Permitir en Windows',
   address: 'Buscarla por su IP',
   find: 'Buscar',

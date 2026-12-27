@@ -5,7 +5,8 @@ import { linkPCs, networkOf, test, waitUntilShared, type PC } from './pcs'
 
 const LAPICERA = '7891360612551'
 
-const devices = (page: Page) => page.getByRole('main').getByRole('listitem')
+/** Those of the network, which are above those that were found. */
+const devices = (page: Page) => page.getByRole('main').getByRole('list').first().getByRole('listitem')
 const notice = (page: Page) => page.getByRole('alert').filter({ hasText: 'quiere unirse con esta PC' })
 const codeField = (page: Page) => page.getByRole('textbox', { name: 'Código' })
 const card = (page: Page, name: string) => page.getByRole('listitem').filter({ hasText: name })
@@ -104,6 +105,49 @@ test('a code can be canceled in any of the two PCs, and the PC found by its IP',
   await secondPage.keyboard.press('Escape')
   await expect(notice(page)).toBeHidden()
   await expect(secondPage.getByText('Esta PC trabaja sola')).toBeVisible()
+})
+
+test('a PC sees the one that is looking for it without scanning, and shows its code above a dialog', async ({ page, secondPage, second }) => {
+  await page.goto('/#/devices')
+  await expect(page.getByText('Esta PC trabaja sola')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Unir' })).toBeHidden()
+  await secondPage.goto('/#/devices')
+  await expect(page.getByRole('button', { name: 'Unir' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Escanear' })).toBeVisible()
+
+  await page.goto('/#/variables')
+  await secondPage.getByRole('button', { name: 'Unir' }).click()
+  const code = notice(page).locator('output')
+  await expect(code).toBeVisible()
+  // It has to look the same, not under the dialog nor darkened by what is behind it.
+  const clip = (await code.boundingBox())!
+  const alone = await page.screenshot({ clip })
+  await page.keyboard.press('F1')
+  await expect(dialog(page)).toBeVisible()
+  expect((await page.screenshot({ clip })).equals(alone)).toBe(true)
+  await codeField(secondPage).fill(await codeOf(page))
+  await secondPage.keyboard.press('Enter')
+  await expect(notice(page)).toBeHidden()
+  await expect(dialog(page)).toBeVisible()
+  await expect(async () => expect((await networkOf(second)).isJoined).toBe(true)).toPass()
+})
+
+test('if both PCs ask, only one shows a code and the other one waits for it', async ({ page, secondPage }) => {
+  await page.goto('/#/devices')
+  await secondPage.goto('/#/devices')
+  await page.getByRole('button', { name: 'Unir' }).click()
+  await expect(codeField(page)).toBeVisible()
+  await expect(notice(secondPage)).toBeVisible()
+  const code = await codeOf(secondPage)
+
+  await secondPage.getByRole('button', { name: 'Unir' }).click()
+  await expect(dialog(secondPage)).toBeHidden()
+  await expect(notice(secondPage)).toBeVisible()
+  expect(await codeOf(secondPage)).toBe(code)
+  await codeField(page).fill(code)
+  await page.keyboard.press('Enter')
+  await expect(devices(page)).toHaveCount(2)
+  await expect(devices(secondPage)).toHaveCount(2)
 })
 
 test('counts what no other PC has, and warns about those that are off', async ({ page, first, second }) => {

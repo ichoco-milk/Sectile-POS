@@ -40,7 +40,18 @@ export const network = {
 }
 
 /** Keeps the network up to date until the function that it returns is called. */
-export const watchNetwork = () => poll(network.refresh, POLL_MS)
+export function watchNetwork() {
+  const stop = poll(network.refresh, POLL_MS)
+  // The timers of a window that is minimized go much slower, and it may be back because there is a code to see.
+  const refreshIfVisible = () => {
+    if (!document.hidden) void network.refresh()
+  }
+  document.addEventListener('visibilitychange', refreshIfVisible)
+  return () => {
+    stop()
+    document.removeEventListener('visibilitychange', refreshIfVisible)
+  }
+}
 
 /** Runs each time that something comes from another PC, while the component that calls it is on the screen. */
 export function onArrival(run: () => void) {

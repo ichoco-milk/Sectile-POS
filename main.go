@@ -156,6 +156,7 @@ func run(dir string, logs *applog.Log) error {
 	// The last copy is made with the window already closed, and after getting the last changes of the other PCs.
 	defer backups.Start()()
 	defer node.Start()()
+	defer callUser(node.Requested())()
 	defer office.Start()()
 	defer rebuild.Start(connection, node.Doubts())()
 
@@ -174,6 +175,29 @@ func run(dir string, logs *applog.Log) error {
 	})
 
 	return app.Run()
+}
+
+// callUser brings the window to the front each time that something in it needs the user, until the function that it returns
+// is called. Windows may only light up its button in the taskbar, if the user is writing in another program.
+//
+// Stopping does not wait for the goroutine. It may be waiting for the thread of the window, which has already ended.
+func callUser(needed <-chan struct{}) (stop func()) {
+	ctx, cancel := context.WithCancel(context.Background())
+	go func() {
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-needed:
+			}
+			window, isOpen := application.Get().Window.GetByName(windowName)
+			if isOpen && !window.IsFocused() {
+				window.Flash(true)
+				window.Focus()
+			}
+		}
+	}()
+	return cancel
 }
 
 // background is the color of the window until the page paints: canvas in frontend/src/app/app.css. A user who chose

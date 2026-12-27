@@ -96,7 +96,9 @@ is alone.
    answer it, so it only says where a PC may be.
 2. **The user links them.** One shows a code of six digits, which they write in the other. CPace
    checks it without sending it. Then one signs that it lets the other in, and with that signature
-   the new one can also connect with those that were off.
+   the new one can also connect with those that were off. If both ask each other at once, only one of
+   them shows a code. If the firewall of the one that has to show it lets nobody in, the other one says so
+   when it answers its questions, and that one connects instead (`forPairingBack`).
 3. **If both have data, they are merged first** (`internal/merge`), because they may have the same
    products. The PC where the code was written adds the events of the other one to a copy of its own
    data (`merging.db`), and shows how both would be together. Once the user accepts, each one keeps

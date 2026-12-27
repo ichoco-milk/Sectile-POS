@@ -102,8 +102,8 @@ Facts that are easy to miss and costly to learn late. How the code is written is
   run as an administrator. That account needs two-factor authentication.
 - **Windows says that it does not know the installer** (SmartScreen), because it is not signed. That
   needs a certificate, which is paid every year.
-- **None of this was tried on a real Windows yet,** nor between two real PCs. The tests pass on Linux and in an
-  emulator of Windows, which says nothing about the firewall, the wifi, the installer or the camera.
+- **Two real PCs were not linked yet.** Those of a shop found each other, but the code did not arrive. The tests pass on
+  Linux and in an emulator of Windows, which says nothing about the firewall, the wifi or the camera.
 
 ## Integrations
 

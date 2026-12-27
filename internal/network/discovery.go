@@ -32,6 +32,9 @@ type packet struct {
 	// IsAnswer tells it from a question, which goes to every PC around.
 	IsAnswer bool   `json:"isAnswer"`
 	ID       string `json:"id"`
+	// WantsCodeOf is the ID of a PC that this one cannot connect with, so that one has to connect with this one and show
+	// its code.
+	WantsCodeOf string `json:"wantsCodeOf,omitempty"`
 	presence
 }
 
@@ -94,6 +97,9 @@ func (n *Node) sendPacket(isAnswer bool, addresses ...netip.AddrPort) {
 	n.mu.Lock()
 	conn := n.packets
 	sent := packet{App: appName, IsAnswer: isAnswer, ID: n.identity.ID, presence: n.presence()}
+	if n.pairing != nil && n.pairing.isWaiting {
+		sent.WantsCodeOf = n.pairing.id
+	}
 	n.mu.Unlock()
 	if conn == nil {
 		return
@@ -149,6 +155,9 @@ func (n *Node) meet(received packet, from netip.AddrPort) {
 			ID: received.ID, Info: received.Info, OpenedAt: received.openedAt(), NetworkID: received.NetworkID,
 			IsCompatible: received.Protocol == protocol, address: address, heardAt: time.Now(),
 		}
+	}
+	if received.WantsCodeOf == n.identity.ID {
+		n.offerCode(received.ID, address)
 	}
 	link := n.links[received.ID]
 	// This PC may have just left the network, and the links go right after that.

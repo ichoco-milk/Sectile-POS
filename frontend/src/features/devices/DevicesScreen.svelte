@@ -11,6 +11,7 @@
   import { getNearby, removeDevice } from './api'
   import DeviceDialog from './DeviceDialog.svelte'
   import { shortCode } from './format'
+  import FirewallNotice from './FirewallNotice.svelte'
   import FoundDevice from './FoundDevice.svelte'
   import LinkDialog from './LinkDialog.svelte'
   import { network } from './network.svelte'
@@ -22,6 +23,7 @@
 
   const t = $derived(i18n.t.devices)
 
+  /** Whether the user is looking for one that does not appear on its own. */
   let isScanning = $state(false)
   let nearby = $state.raw<NearbyResponse>()
   let error = $state.raw<unknown>()
@@ -50,7 +52,7 @@
     }
   }
 
-  // Also before scanning, because the other PCs find this one while it is looking.
+  // Also before scanning: that is how both find each other when only one of the two users is looking.
   $effect(() => poll(look, NEARBY_POLL_MS))
 
   function onlinked() {
@@ -126,10 +128,12 @@
       </ul>
     </section>
 
-    {#if isScanning}
+    {#if nearby && !nearby.isFirewallOpen}<FirewallNotice />{/if}
+
+    {#if isScanning || found.length > 0}
       <section class="flex flex-col gap-3">
         <h2 class="text-lg font-bold">{t.found}</h2>
-        {#if error}<ErrorMessage {error} />{/if}
+        {#if isScanning && error}<ErrorMessage {error} />{/if}
         {#if found.length > 0}
           <ul class={listClass}>
             {#each found as device (device.id)}
@@ -138,10 +142,13 @@
             {/each}
           </ul>
         {/if}
-        <p role="status" class="text-ink-muted">{t.scanning}</p>
-        <ScanHelp isFirewallOpen={nearby?.isFirewallOpen ?? true} onfound={look} />
+        {#if isScanning}
+          <p role="status" class="text-ink-muted">{t.scanning}</p>
+          <ScanHelp onfound={look} />
+        {/if}
       </section>
-    {:else}
+    {/if}
+    {#if !isScanning}
       <div><Button primary action="add" Icon={Radar} label={t.scan} onclick={() => (isScanning = true)} /></div>
     {/if}
   </main>

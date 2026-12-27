@@ -25,7 +25,7 @@ import (
 // quickTiming is what a person would not notice, so that the tests take little.
 var quickTiming = timing{
 	tick: 10 * time.Millisecond, scan: 20 * time.Millisecond, search: 40 * time.Millisecond, scanLength: 300 * time.Millisecond,
-	findLength: 300 * time.Millisecond, handshake: 5 * time.Second, yield: 20 * time.Millisecond, ping: 100 * time.Millisecond,
+	findLength: 300 * time.Millisecond, handshake: 5 * time.Second, detour: 50 * time.Millisecond, reach: 2 * time.Second, yield: 20 * time.Millisecond, ping: 100 * time.Millisecond,
 	silence: 400 * time.Millisecond, retry: 20 * time.Millisecond, maxRetry: 80 * time.Millisecond, compare: 50 * time.Millisecond,
 	farewell: 3 * time.Second, codeLife: 5 * time.Second, decision: 5 * time.Second, saving: 5 * time.Second,
 }
@@ -136,6 +136,12 @@ func (pc *testPC) udpAddress() netip.AddrPort {
 		return netip.AddrPort{}
 	}
 	return netip.AddrPortFrom(netip.MustParseAddr("127.0.0.1"), netip.MustParseAddrPort(pc.packets.LocalAddr().String()).Port())
+}
+
+func (pc *testPC) tcpAddress() string {
+	pc.mu.Lock()
+	defer pc.mu.Unlock()
+	return netip.AddrPortFrom(netip.MustParseAddr("127.0.0.1"), pc.listenPort).String()
 }
 
 func (pc *testPC) status() Status {

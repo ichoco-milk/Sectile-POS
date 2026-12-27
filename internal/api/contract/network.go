@@ -77,6 +77,7 @@ type DeviceInfo struct {
 
 // PairingRequest is another PC that wants to be linked with this one.
 type PairingRequest struct {
+	DeviceID   string `json:"deviceId"`
 	DeviceName string `json:"deviceName"`
 	// Code has six digits, which the user has to write in the other PC before ExpiresAt.
 	Code      string    `json:"code"`

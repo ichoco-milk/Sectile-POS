@@ -101,6 +101,12 @@ so that the PCs of the shop do not find it.
 - **They use the port 43761,** by TCP and by UDP. A PC that is in no network listens only while its
   screen Equipos is open, unless Windows already lets the others connect. Otherwise Windows would ask
   everybody for a permission that most do not need.
+- **The screen Equipos shows by itself the PCs that it hears.** Escanear is for those that do not appear: it explains why,
+  and looks for one by its IP.
+- **Nothing covers a code.** `PairingNotice` is a popover that opens again above each dialog, and `callUser` in `main.go`
+  brings the window to the front, or lights up its button in the taskbar.
+- **To know why two PCs were not linked,** look at the logs of both: `asking for a code` in one, `showing a code` in the
+  other, and how each one ended. The code is never there.
 - **What is decided from several reads needs `events.InSnapshot`,** such as whether a PC is in the network.
   The events that arrive in between would make them contradict each other.
 - **The settings of the payments have no conflict.** They are few and easy to see, so the last ones that

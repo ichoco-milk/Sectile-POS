@@ -52,7 +52,8 @@ func handleGetNetwork(logger *slog.Logger, node *network.Node) databaseHandler {
 		}
 		if request := status.Request; request != nil {
 			response.PairingRequest = &contract.PairingRequest{
-				DeviceName: request.Name, Code: request.Code, ExpiresAt: request.ExpiresAt, IsMerging: request.IsMerging,
+				DeviceID: request.DeviceID, DeviceName: request.Name, Code: request.Code, ExpiresAt: request.ExpiresAt,
+				IsMerging: request.IsMerging,
 			}
 		}
 		writeJSON(w, http.StatusOK, response)
@@ -203,6 +204,8 @@ var networkErrors = []struct {
 }{
 	{network.ErrInvalidAddress, contract.ErrorCodeAddressInvalid, http.StatusUnprocessableEntity},
 	{network.ErrNotFound, contract.ErrorCodeDeviceNotFound, http.StatusNotFound},
+	{network.ErrBlocked, contract.ErrorCodeDeviceBlocked, http.StatusConflict},
+	{network.ErrCodeIsHere, contract.ErrorCodeCodeIsHere, http.StatusConflict},
 	{network.ErrBusy, contract.ErrorCodeDeviceBusy, http.StatusConflict},
 	{network.ErrLocked, contract.ErrorCodeDeviceLocked, http.StatusConflict},
 	{network.ErrIncompatible, contract.ErrorCodeVersionsDiffer, http.StatusConflict},

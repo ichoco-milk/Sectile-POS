@@ -9,6 +9,7 @@
   import TextField from '$shared/ui/TextField.svelte'
   import { tick } from 'svelte'
   import { cancelPairing, enterPairingCode, startPairing } from './api'
+  import { network } from './network.svelte'
 
   /** Runs once both PCs share their data. */
   let { onlinked }: { onlinked: () => void } = $props()
@@ -18,7 +19,7 @@
 
   let dialog: Dialog
   let field = $state<TextField>()
-  let id = ''
+  let id = $state('')
   let name = $state('')
   /** The answers of the requests before it no longer matter. */
   let lastRequest = 0
@@ -30,13 +31,29 @@
   let linking = false
   /** What comes next is in another screen. */
   let isMerging = false
+  /** Whether the other PC asked too, and this one is the one that shows the code (PairingNotice.svelte). */
+  let isCodeHere = false
+  /** Whether what is known of the network is from after the dialog was opened. */
+  let isUpToDate = $state(false)
 
   const digits = $derived(code.replace(/\D/g, ''))
+
+  // The other PC may ask when this one was already waiting for its code, which is no longer good then.
+  $effect(() => {
+    if (isUpToDate && network.current?.pairingRequest?.deviceId === id) yieldToOther()
+  })
+
+  function yieldToOther() {
+    isCodeHere = true
+    dialog.close()
+  }
 
   export function open(deviceId: string, deviceName: string) {
     id = deviceId
     name = deviceName
     isMerging = false
+    isCodeHere = false
+    isUpToDate = false
     dialog.open()
     void ask()
   }
@@ -49,10 +66,15 @@
     try {
       await startPairing(id)
     } catch (cause) {
-      if (request === lastRequest) fail(cause)
+      if (request !== lastRequest) return
+      if (!(cause instanceof ApiError && cause.code === 'code_is_here')) return fail(cause)
+      await network.refresh()
+      if (request === lastRequest) yieldToOther()
       return
     }
+    await network.refresh()
     if (request !== lastRequest) return
+    isUpToDate = true
     step = 'writing'
     await tick()
     field?.focus()
@@ -86,8 +108,9 @@
 
   function onclose() {
     lastRequest++
+    isUpToDate = false
     // It does nothing once they are linked. If it fails, the code expires on its own.
-    if (!isMerging) void cancelPairing().catch(() => {})
+    if (!isMerging && !isCodeHere) void cancelPairing().catch(() => {})
   }
 </script>
 
