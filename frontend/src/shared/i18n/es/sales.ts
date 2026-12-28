@@ -8,6 +8,7 @@ export const sales = {
   start: 'Escaneá un producto, o escribí su nombre y Enter.',
   tips: 'Para vender 3 iguales escribí 3* antes de escanear. Con + y − cambiás la cantidad del último, y con Enter cobrás.',
   fromBefore: (when: string) => `Esta venta quedó sin cobrar el ${when}. Seguila, o vaciala para empezar otra.`,
+  incomplete: 'No se pudo recuperar todo lo que tenía la venta sin cobrar. Revisá que no falte nada antes de cobrar.',
   notAdded: (barcode: string, reason: string) => `No se agregó ${barcode}. ${reason}.`,
   each: (price: string) => `${price} c/u`,
   previousPrice: (price: string) => `Cambió de precio: estaba a ${price}`,

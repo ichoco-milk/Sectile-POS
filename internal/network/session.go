@@ -12,6 +12,7 @@ import (
 	"net/netip"
 	"time"
 
+	"pos/internal/background"
 	"pos/internal/devices"
 	"pos/internal/events"
 	"pos/internal/products"
@@ -344,11 +345,11 @@ func (s *session) run(ctx context.Context) error {
 	readerEnded, writerEnded := make(chan struct{}), make(chan struct{})
 	go func() {
 		defer close(readerEnded)
-		s.cancel(s.read(ctx, in))
+		s.cancel(background.Contain(s.node.logger, "read from a PC", func() error { return s.read(ctx, in) }))
 	}()
 	go func() {
 		defer close(writerEnded)
-		if err := s.write(ctx, out); err != nil {
+		if err := background.Contain(s.node.logger, "write to a PC", func() error { return s.write(ctx, out) }); err != nil {
 			s.cancel(err)
 		}
 	}()

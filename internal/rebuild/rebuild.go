@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"pos/internal/background"
 	"pos/internal/database"
 	"pos/internal/products"
 	"pos/internal/replication"
@@ -58,7 +59,11 @@ func Start(connection *database.Connection, doubts <-chan struct{}) (stop func()
 			}
 			wait = interval
 			start := time.Now()
-			wasDone, err := attempt(ctx, connection)
+			var wasDone bool
+			err := background.Contain(slog.Default(), "make the tables again", func() (err error) {
+				wasDone, err = attempt(ctx, connection)
+				return err
+			})
 			switch {
 			case ctx.Err() != nil:
 			case err != nil:

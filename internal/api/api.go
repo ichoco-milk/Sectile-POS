@@ -42,6 +42,7 @@ func NewHandler(deps Dependencies) http.Handler {
 		mux.Handle(pattern, withDatabase(deps.Logger, deps.Database, handler))
 	}
 	handleDB("GET /api/health", handleHealth(deps.Logger))
+	mux.Handle("POST /api/database/start-over", handleStartOver(deps.Logger, deps.Database))
 	handleDB("GET /api/products", handleListProducts(deps.Logger, products.List))
 	handleDB("GET /api/products/deleted", handleListProducts(deps.Logger, products.ListDeleted))
 	handleDB("POST /api/products", handleCreateProduct(deps.Logger))

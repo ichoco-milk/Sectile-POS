@@ -161,6 +161,7 @@
       <Button action="sellUnlisted" Icon={PackageOpen} label={t.unlisted.title} onclick={askUnlisted} />
     </div>
     {#if problem}<p role="alert" class="font-semibold text-danger">{problem}</p>{/if}
+    {#if cart.isIncomplete}<p role="alert" class="font-semibold text-danger">{t.incomplete}</p>{/if}
     {#if cart.isFromBefore}<p class="text-ink-muted">{t.fromBefore(formatMoment(cart.startedAt))}</p>{/if}
 
     <div class="min-h-0 flex-1 overflow-y-auto rounded-xl bg-surface shadow-card">

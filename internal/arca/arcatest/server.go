@@ -41,8 +41,9 @@ type Server struct {
 	logins   int
 	requests []string
 
-	// Fail returns what to answer instead, or nothing. It gets the name of the operation.
-	Fail func(operation string) *Failure
+	// failing protects fail apart from mu, because fail may use what mu protects.
+	failing sync.Mutex
+	fail    func(operation string) *Failure
 	// Points are the points of sale that there are.
 	Points []int64
 }
@@ -157,10 +158,21 @@ func (s *Server) Count() int {
 }
 
 func (s *Server) failure(operation string) *Failure {
-	if s.Fail == nil {
+	s.failing.Lock()
+	fail := s.fail
+	s.failing.Unlock()
+	if fail == nil {
 		return nil
 	}
-	return s.Fail(operation)
+	return fail(operation)
+}
+
+// Fail makes the server answer what a function returns, unless that is nil. It gets the name of the operation. Without a function
+// all goes well again. The client may still be ending a request, so this can be called at any time.
+func (s *Server) Fail(with func(operation string) *Failure) {
+	s.failing.Lock()
+	defer s.failing.Unlock()
+	s.fail = with
 }
 
 // answer writes the content, or what goes wrong.

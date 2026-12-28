@@ -84,12 +84,12 @@ func handleGetProduct(logger *slog.Logger) databaseHandler {
 
 func handleCreateProduct(logger *slog.Logger) databaseHandler {
 	return func(w http.ResponseWriter, r *http.Request, db *sql.DB) {
-		_, details, image, err := decodeProduct(w, r)
+		input, details, image, err := decodeProduct(w, r)
 		if err != nil {
 			writeInvalidRequest(w, err)
 			return
 		}
-		id, err := products.Create(r.Context(), db, details, image)
+		id, err := products.Create(r.Context(), db, input.ID, details, image)
 		if err != nil {
 			writeProductError(w, logger, err)
 			return
@@ -100,12 +100,12 @@ func handleCreateProduct(logger *slog.Logger) databaseHandler {
 
 func handleUpdateProduct(logger *slog.Logger) databaseHandler {
 	return func(w http.ResponseWriter, r *http.Request, db *sql.DB) {
-		revision, details, image, err := decodeProduct(w, r)
+		input, details, image, err := decodeProduct(w, r)
 		if err != nil {
 			writeInvalidRequest(w, err)
 			return
 		}
-		if err := products.Update(r.Context(), db, r.PathValue("id"), revision, details, image); err != nil {
+		if err := products.Update(r.Context(), db, r.PathValue("id"), input.Revision, details, image); err != nil {
 			writeProductError(w, logger, err)
 			return
 		}
@@ -114,10 +114,9 @@ func handleUpdateProduct(logger *slog.Logger) databaseHandler {
 }
 
 // decodeProduct returns a nil image if the request has none.
-func decodeProduct(w http.ResponseWriter, r *http.Request) (revision string, details products.Details, image *products.Image, err error) {
-	var input contract.ProductInput
+func decodeProduct(w http.ResponseWriter, r *http.Request) (input contract.ProductInput, details products.Details, image *products.Image, err error) {
 	if err := decodeJSON(w, r, maxProductBytes, &input); err != nil {
-		return "", products.Details{}, nil, err
+		return input, products.Details{}, nil, err
 	}
 	details = products.Details{Name: input.Name, Barcode: input.Barcode, Price: (*products.Price)(input.Price)}
 	if input.Quantity != nil {
@@ -128,11 +127,11 @@ func decodeProduct(w http.ResponseWriter, r *http.Request) (revision string, det
 	if input.Image != nil {
 		read, err := products.NewImage(input.Image)
 		if err != nil {
-			return "", products.Details{}, nil, err
+			return input, products.Details{}, nil, err
 		}
 		image = &read
 	}
-	return input.Revision, details, image, nil
+	return input, details, image, nil
 }
 
 func writeProductError(w http.ResponseWriter, logger *slog.Logger, err error) {

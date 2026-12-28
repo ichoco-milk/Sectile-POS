@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { expect, type Route } from '@playwright/test'
@@ -101,4 +101,36 @@ test('gets from another PC what cannot be read', async ({ page, first, second })
   await expect(page.getByRole('heading', { name: 'No se pudo leer nada' })).toBeVisible()
   await expect(page.getByText('Lo que tienen las otras PCs vuelve solo cuando se conectan.')).toBeVisible()
   await checkAllIsBack()
+})
+
+test('says that the file with the data is gone, and starts over only if the user wants', async ({ page, first }) => {
+  await createProduct(first.request, 'Lápiz')
+  await first.turnOff()
+  for (const name of ['pos.db', 'pos.db-wal', 'pos.db-shm']) rmSync(join(first.dir, name), { force: true })
+  await first.turnOn()
+
+  await page.goto('/')
+  await expect(page.getByRole('status')).toContainText('No se encuentra el archivo con tus datos')
+  await expect(page.getByRole('link', { name: 'Recuperar una copia' })).toBeVisible()
+  expect(existsSync(join(first.dir, 'pos.db'))).toBe(false)
+
+  await page.getByRole('button', { name: 'Empezar de cero' }).click()
+  const dialog = page.getByRole('dialog', { name: '¿Empezar sin los datos que tenías?' })
+  await dialog.getByRole('button', { name: 'Empezar de cero' }).click()
+  await expect(page.getByRole('status')).toHaveText('Base de datos lista')
+  expect((await first.request.get('/api/products')).status()).toBe(200)
+})
+
+test('asks for an update when a newer version made the data', async ({ page, first }) => {
+  await first.turnOff()
+  const database = new DatabaseSync(join(first.dir, 'pos.db'))
+  database.exec('PRAGMA user_version = 9999')
+  database.close()
+  await first.turnOn()
+
+  await page.goto('/')
+  await expect(page.getByRole('status')).toContainText('Estos datos son de una versión más nueva del programa')
+  await expect(page.getByRole('button', { name: 'Reintentar' })).toBeVisible()
+  // An older copy would only lose what came after it.
+  await expect(page.getByRole('link', { name: 'Recuperar una copia' })).toHaveCount(0)
 })

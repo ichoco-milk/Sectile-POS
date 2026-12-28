@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"pos/internal/background"
 	"pos/internal/devices"
 	"pos/internal/events"
 	"pos/internal/merge"
@@ -327,7 +328,11 @@ func (n *Node) reach(ctx context.Context, asked *pairing) (*tls.Conn, error) {
 	}
 	direct := make(chan result, 1)
 	go func() {
-		conn, err := n.connect(ctx, asked.address, asked.id, forPairing)
+		var conn *tls.Conn
+		err := background.Contain(n.logger, "connect to link", func() (err error) {
+			conn, err = n.connect(ctx, asked.address, asked.id, forPairing)
+			return err
+		})
 		direct <- result{conn, err}
 	}()
 	defer n.setWaiting(asked, false)
@@ -411,11 +416,14 @@ func (n *Node) offerCode(id string, address netip.AddrPort) {
 	n.isOffering = true
 	ctx := n.ctx
 	n.group.Go(func() {
-		conn, err := n.connect(ctx, address, id, forPairingBack)
-		if err == nil {
-			err = n.showCode(ctx, conn, id)
-			conn.Close()
-		}
+		err := background.Contain(n.logger, "offer a code", func() error {
+			conn, err := n.connect(ctx, address, id, forPairingBack)
+			if err != nil {
+				return err
+			}
+			defer conn.Close()
+			return n.showCode(ctx, conn, id)
+		})
 		if err != nil && ctx.Err() == nil {
 			n.logger.Info("connection ended", "to", address, "device", id, "reason", err)
 		}

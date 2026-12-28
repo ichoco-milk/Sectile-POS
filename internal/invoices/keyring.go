@@ -5,7 +5,6 @@ import (
 	"crypto/x509"
 	"fmt"
 	"path/filepath"
-	"sync"
 	"time"
 
 	"pos/internal/arca"
@@ -16,10 +15,7 @@ import (
 // the database, whose copies and other PCs have no use for it, nor to the screen. If it is lost, ARCA gives another
 // certificate.
 type Keyring struct {
-	path string
-
-	mu      sync.Mutex
-	content keyringContent
+	file *secrets.File[keyringContent]
 }
 
 type keyringContent struct {
@@ -55,45 +51,31 @@ type AccessState struct {
 	PointOfSale int64
 }
 
-// OpenKeyring returns the one of that folder, or an empty one if there is none or this PC cannot read it. If there is an
-// error it is empty too.
+// OpenKeyring returns the one of that folder, or an empty one if there is none or it is of another PC. If there is an error it
+// cannot be read for now, so it cannot be changed either.
 func OpenKeyring(dir string) (*Keyring, error) {
-	keyring := &Keyring{path: filepath.Join(dir, "arca.key")}
-	content, err := secrets.Load[keyringContent](keyring.path)
+	file, err := secrets.Open[keyringContent](filepath.Join(dir, "arca.key"))
 	if err != nil {
-		return keyring, fmt.Errorf("open the key of ARCA: %w", err)
+		err = fmt.Errorf("open the key of ARCA: %w", err)
 	}
-	keyring.content = content
-	return keyring, nil
+	return &Keyring{file}, err
 }
 
 // change saves what edit does, or leaves everything as it was.
 func (k *Keyring) change(edit func(*keyringContent) error) error {
-	k.mu.Lock()
-	defer k.mu.Unlock()
-	changed := k.content
-	if err := edit(&changed); err != nil {
-		return err
+	if err := k.file.Change(edit); err != nil {
+		return fmt.Errorf("change the key of ARCA: %w", err)
 	}
-	if err := secrets.Save(k.path, changed); err != nil {
-		return fmt.Errorf("save the key of ARCA: %w", err)
-	}
-	k.content = changed
 	return nil
 }
 
 func (k *Keyring) get(isTest bool) accessKey {
-	k.mu.Lock()
-	defer k.mu.Unlock()
-	return *k.content.of(isTest)
+	content := k.file.Get()
+	return *content.of(isTest)
 }
 
 // IsTest tells whether this PC invoices in the environment for tests.
-func (k *Keyring) IsTest() bool {
-	k.mu.Lock()
-	defer k.mu.Unlock()
-	return !k.content.IsProduction
-}
+func (k *Keyring) IsTest() bool { return !k.file.Get().IsProduction }
 
 // SetTest chooses the environment.
 func (k *Keyring) SetTest(isTest bool) error {

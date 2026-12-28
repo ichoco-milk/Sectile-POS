@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -125,4 +126,37 @@ func TestPanicIsContained(t *testing.T) {
 	handler := observe(discardLogger, http.HandlerFunc(func(http.ResponseWriter, *http.Request) { panic("boom") }))
 	checkResponse(t, send(handler, http.MethodGet, "/api/health", ""), http.StatusInternalServerError,
 		`{"error":{"code":"internal","message":"Unexpected error."}}`)
+}
+
+func TestTheUserKnowsWhyThereIsNoData(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "pos.db")
+	create := func() {
+		t.Helper()
+		db, err := database.NewConnection(path, "pc").Get(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := db.Exec("PRAGMA user_version = 9999"); err != nil {
+			t.Fatal(err)
+		}
+		if err := db.Close(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	create()
+	handler := newDatabaseHandler(t, path)
+	checkHealth := func(code string) {
+		t.Helper()
+		checkResponse(t, send(handler, http.MethodGet, "/api/health", ""), http.StatusServiceUnavailable,
+			`{"error":{"code":"`+code+`","message":"The database cannot be used right now."}}`)
+	}
+	checkHealth("database_newer")
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	checkHealth("database_missing")
+	if response := send(handler, http.MethodPost, "/api/database/start-over", ""); response.Code != http.StatusNoContent {
+		t.Errorf("start over: got %d %s", response.Code, response.Body)
+	}
+	checkResponse(t, send(handler, http.MethodGet, "/api/health", ""), http.StatusOK, `{"status":"ok"}`)
 }

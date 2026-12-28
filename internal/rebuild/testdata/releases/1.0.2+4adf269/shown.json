@@ -1,0 +1,300 @@
+{
+ "deviceId": "YXz7AyHh7sX1-G06CbT5OUhoADq3tGCfb8gS0Bkn2PI",
+ "records": {
+  "invoice c1fc0adc-45c4-4090-a7ee-0ca91132f2d4": {
+   "cae": "70000000000001",
+   "caeDue": "2027-01-07",
+   "day": "2026-12-28",
+   "issuer": "20123456786",
+   "items": 1,
+   "number": 1,
+   "point": 5,
+   "sale": "96121297-ae88-40de-89e3-c528cb771f64",
+   "status": "authorized",
+   "total": 100,
+   "type": 11
+  },
+  "network": {
+   "id": "91c6431f-1181-4f24-a752-4c78fbe1d0b8"
+  },
+  "product 02e07226-cb67-45e8-844b-b4c598acaf86": {
+   "barcode": "",
+   "cost": null,
+   "formula": "1",
+   "image": "",
+   "name": "Regla",
+   "price": 100,
+   "profit": null,
+   "units": 100
+  },
+  "product 3baa093c-600d-4d37-94ac-ed0605404994": {
+   "barcode": "",
+   "cost": null,
+   "formula": "1",
+   "image": "",
+   "name": "Regla",
+   "price": 100,
+   "profit": null,
+   "units": 100
+  },
+  "product 414a7fe0-eb01-4d4c-adf9-62286cda3724": {
+   "barcode": "",
+   "cost": null,
+   "formula": "1",
+   "image": "4e91000352bbe8ab905abf5885c7faf24de72a2b7922c16d85e7f595cbfdd066",
+   "name": "Goma",
+   "price": 100,
+   "profit": null,
+   "units": 97
+  },
+  "product ba447bec-edef-4787-afee-cbbcca31024e": {
+   "barcode": "",
+   "cost": 690000,
+   "formula": "30% + IVA",
+   "image": "",
+   "name": "Resma A4 La Ñata 75 g",
+   "price": 1085370,
+   "profit": 207000,
+   "units": 44
+  },
+  "product ca5582e2-ed30-46e6-b309-908cfde133d4": {
+   "barcode": "7790001000019",
+   "cost": 123450,
+   "formula": "CUADERNOS",
+   "image": "f1894bf7b4e2148161cdd8bf198c1e94e77842a4833b6a400b2810fbc5de80a5",
+   "name": "Cuaderno",
+   "price": 190977,
+   "profit": 49380,
+   "units": 7
+  },
+  "product dbe3360e-a890-42e3-9034-042f747ae633": {
+   "barcode": "A-1",
+   "cost": null,
+   "formula": "1",
+   "image": "",
+   "name": "Lápiz",
+   "price": 100,
+   "profit": null,
+   "units": 100
+  },
+  "product dbf066aa-4246-4a40-bba7-a1c037ad708b": {
+   "barcode": "",
+   "cost": 84000,
+   "formula": "30% + IVA",
+   "image": "",
+   "name": "Jabón de tocador La Ñata 90 g",
+   "price": 132132,
+   "profit": 25200,
+   "units": 22
+  },
+  "sale 16ad5d35-806b-4c7c-9053-43389df75c40": {
+   "isCancelled": false,
+   "items": [
+    [
+     "ca5582e2-ed30-46e6-b309-908cfde133d4",
+     "Cuaderno",
+     3,
+     190000
+    ],
+    [
+     "414a7fe0-eb01-4d4c-adf9-62286cda3724",
+     "Goma",
+     1,
+     100
+    ]
+   ],
+   "payments": [
+    [
+     "transfer",
+     70100,
+     null,
+     "1234567890"
+    ],
+    [
+     "cash",
+     500000,
+     600000,
+     null
+    ]
+   ],
+   "soldAt": 1798496103473,
+   "ticket": "A-0006"
+  },
+  "sale 3926e640-c0e3-4107-ad44-814c051bbce5": {
+   "isCancelled": true,
+   "items": [
+    [
+     "414a7fe0-eb01-4d4c-adf9-62286cda3724",
+     "x",
+     1,
+     100
+    ],
+    [
+     "dbe3360e-a890-42e3-9034-042f747ae633",
+     "x",
+     1,
+     100
+    ]
+   ],
+   "payments": [
+    [
+     "transfer",
+     200,
+     null,
+     null
+    ]
+   ],
+   "soldAt": 1798496103347,
+   "ticket": "A-0001"
+  },
+  "sale 6e77ace7-1b38-4fd3-96ce-72d513a57f87": {
+   "isCancelled": false,
+   "items": [
+    [
+     "dbf066aa-4246-4a40-bba7-a1c037ad708b",
+     "x",
+     1,
+     100
+    ]
+   ],
+   "payments": [
+    [
+     "transfer",
+     100,
+     null,
+     null
+    ]
+   ],
+   "soldAt": 1798496103462,
+   "ticket": "A-0003"
+  },
+  "sale 96121297-ae88-40de-89e3-c528cb771f64": {
+   "isCancelled": false,
+   "items": [
+    [
+     "414a7fe0-eb01-4d4c-adf9-62286cda3724",
+     "x",
+     1,
+     100
+    ]
+   ],
+   "payments": [
+    [
+     "transfer",
+     100,
+     null,
+     null
+    ]
+   ],
+   "soldAt": 1798496103349,
+   "ticket": "A-0002"
+  },
+  "sale a6cda343-eefb-4234-95e1-7e2647ccdd0c": {
+   "isCancelled": false,
+   "items": [
+    [
+     "24c464e1-c41b-45c4-9818-9f676c802ab2",
+     "Pan",
+     1,
+     100
+    ]
+   ],
+   "payments": [
+    [
+     "transfer",
+     100,
+     null,
+     null
+    ]
+   ],
+   "soldAt": 1798496103464,
+   "ticket": "A-0005"
+  },
+  "sale ad8747a5-d5e2-4c55-923b-37de74b15dfc": {
+   "isCancelled": false,
+   "items": [
+    [
+     "dbf066aa-4246-4a40-bba7-a1c037ad708b",
+     "x",
+     1,
+     100
+    ],
+    [
+     "414a7fe0-eb01-4d4c-adf9-62286cda3724",
+     "x",
+     1,
+     100
+    ]
+   ],
+   "payments": [
+    [
+     "transfer",
+     200,
+     null,
+     null
+    ]
+   ],
+   "soldAt": 1798496103463,
+   "ticket": "A-0004"
+  },
+  "settings of invoices": {
+   "address": "Mitre 1",
+   "cuit": "20123456786",
+   "identifyFrom": 500000,
+   "name": "Kiosco",
+   "vat": 1050
+  },
+  "settings of payments": {
+   "alias": "kiosco.mitre.mp",
+   "cashStep": 5000
+  },
+  "settings of receipts": {
+   "design": {
+    "components": [
+     {
+      "id": "a",
+      "options": {
+       "image": "00000000-0000-4000-8000-000000000001"
+      },
+      "type": "image"
+     },
+     {
+      "id": "b",
+      "options": null,
+      "type": "items"
+     },
+     {
+      "id": "c",
+      "options": null,
+      "type": "total"
+     },
+     {
+      "id": "d",
+      "options": null,
+      "type": "notice"
+     }
+    ],
+    "paperWidthMm": 58,
+    "textSize": "small"
+   },
+   "images": {
+    "00000000-0000-4000-8000-000000000001": "iVBORw0KGgpsb2dv"
+   }
+  },
+  "variable 21fb9f20-8eb3-4685-bf4e-be68073186e2": {
+   "formula": "40% + IMPUESTO",
+   "isTax": false,
+   "name": "CUADERNOS"
+  },
+  "variable 22658498-38f9-4260-bb32-3b900a37b75c": {
+   "formula": "21%",
+   "isTax": true,
+   "name": "IVA"
+  },
+  "variable 94b34826-2e08-47cb-be4a-70dcef16c12a": {
+   "formula": "10,5%",
+   "isTax": true,
+   "name": "IMPUESTO"
+  }
+ }
+}

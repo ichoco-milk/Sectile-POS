@@ -66,7 +66,7 @@ func (p *pc) prepare(server *arcatest.Server) {
 
 func (p *pc) sellAndRequest() string {
 	p.t.Helper()
-	product, err := products.Create(p.t.Context(), p.db(), products.Details{
+	product, err := products.Create(p.t.Context(), p.db(), "", products.Details{
 		Name: new("Yerba " + uuid.NewString()), Price: &products.Price{Formula: "121"},
 	}, nil)
 	p.check(err)

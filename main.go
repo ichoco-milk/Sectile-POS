@@ -18,6 +18,7 @@ import (
 	"pos/internal/api"
 	"pos/internal/applog"
 	"pos/internal/arca"
+	"pos/internal/background"
 	"pos/internal/backup"
 	"pos/internal/barcodes"
 	"pos/internal/database"
@@ -176,7 +177,7 @@ func run(dir string, logs *applog.Log) error {
 		Height:           700,
 		MinWidth:         640,
 		MinHeight:        480,
-		BackgroundColour: background(),
+		BackgroundColour: canvas(),
 		// The title bar is shared/ui/TitleBar.svelte.
 		Frameless: true,
 		URL:       "/",
@@ -198,19 +199,22 @@ func callUser(needed <-chan struct{}) (stop func()) {
 				return
 			case <-needed:
 			}
-			window, isOpen := application.Get().Window.GetByName(windowName)
-			if isOpen && !window.IsFocused() {
-				window.Flash(true)
-				window.Focus()
-			}
+			_ = background.Contain(slog.Default(), "call the user", func() error {
+				window, isOpen := application.Get().Window.GetByName(windowName)
+				if isOpen && !window.IsFocused() {
+					window.Flash(true)
+					window.Focus()
+				}
+				return nil
+			})
 		}
 	}()
 	return cancel
 }
 
-// background is the color of the window until the page paints: canvas in frontend/src/app/app.css. A user who chose
+// canvas is the color of the window until the page paints: canvas in frontend/src/app/app.css. A user who chose
 // another theme than that of Windows sees the other one for an instant, since only the page knows it.
-func background() application.RGBA {
+func canvas() application.RGBA {
 	if prefersDark() {
 		return application.NewRGB(20, 26, 23)
 	}

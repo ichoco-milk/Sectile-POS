@@ -133,7 +133,7 @@ func migrate(ctx context.Context, tx *sql.Tx, names []string) error {
 		return err
 	}
 	if version > len(names) {
-		return fmt.Errorf("schema version %d is newer than this app supports (%d)", version, len(names))
+		return fmt.Errorf("%w: its schema version is %d, and this one supports %d", ErrNewer, version, len(names))
 	}
 
 	for i, name := range names[version:] {

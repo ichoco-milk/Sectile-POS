@@ -16,6 +16,7 @@ import (
 	"modernc.org/sqlite"
 	sqlite3 "modernc.org/sqlite/lib"
 
+	"pos/internal/background"
 	"pos/internal/database"
 	"pos/internal/devices"
 	"pos/internal/events"
@@ -279,7 +280,7 @@ func add(ctx context.Context, tx *statements, event events.Event) error {
 			return err
 		}
 		if problem == nil {
-			problem = applier.Check(event)
+			problem = check(applier, event)
 		} else {
 			isWaiting = errors.Is(problem, events.ErrMissing) || errors.Is(problem, sql.ErrNoRows)
 		}
@@ -305,9 +306,13 @@ func apply(ctx context.Context, tx *statements, applier events.Applier, event ev
 		return nil, err
 	}
 	queries := store.New(tx)
-	if problem = events.ReplaceVersions(ctx, queries, event); problem == nil {
-		problem = applier.Apply(ctx, queries, event)
-	}
+	// Otherwise an event that the app has a mistake with would close it each time that it arrives.
+	problem = background.Contain(slog.Default(), "apply "+event.Type, func() error {
+		if err := events.ReplaceVersions(ctx, queries, event); err != nil {
+			return err
+		}
+		return applier.Apply(ctx, queries, event)
+	})
 	if problem != nil {
 		if !isAboutTheEvent(ctx, problem) {
 			return nil, problem
@@ -318,6 +323,10 @@ func apply(ctx context.Context, tx *statements, applier events.Applier, event ev
 	}
 	_, err = tx.ExecContext(ctx, "RELEASE before_event")
 	return problem, err
+}
+
+func check(applier events.Applier, event events.Event) error {
+	return background.Contain(slog.Default(), "check "+event.Type, func() error { return applier.Check(event) })
 }
 
 // applyWaiting applies the events that needed another one, if it arrived.
@@ -348,7 +357,7 @@ func applyWaiting(ctx context.Context, tx *statements) error {
 				return err
 			}
 			// As in add, it may have something that this version of the app does not know.
-			if problem := applier.Check(event); problem != nil {
+			if problem := check(applier, event); problem != nil {
 				if err := noteProblem(ctx, queries, event, problem, false); err != nil {
 					return err
 				}

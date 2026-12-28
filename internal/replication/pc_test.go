@@ -239,7 +239,7 @@ func checkSame(t *testing.T, pcs ...*pc) {
 
 func (p *pc) createProduct(name string, quantity int64) string {
 	p.t.Helper()
-	id, err := products.Create(p.t.Context(), p.DB, products.Details{
+	id, err := products.Create(p.t.Context(), p.DB, "", products.Details{
 		Name: &name, Price: &products.Price{Formula: "1"}, Quantity: &products.QuantityChange{Kind: products.QuantityCount, Amount: quantity},
 	}, nil)
 	p.check(err)

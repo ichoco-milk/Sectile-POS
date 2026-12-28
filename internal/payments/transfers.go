@@ -8,7 +8,6 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
-	"sync"
 	"time"
 
 	"pos/internal/database"
@@ -40,10 +39,7 @@ var (
 type Transfers struct {
 	connection *database.Connection
 	client     *mercadopago.Client
-	path       string
-
-	mu     sync.Mutex
-	access access
+	access     *secrets.File[access]
 }
 
 type access struct {
@@ -51,35 +47,29 @@ type access struct {
 	Account mercadopago.Account `json:"account"`
 }
 
-// OpenTransfers returns that of the folder of the data. If there is an error it is not connected.
+// OpenTransfers returns that of the folder of the data. If there is an error it is not connected for now.
 func OpenTransfers(connection *database.Connection, dir string, client *mercadopago.Client) (*Transfers, error) {
-	path := filepath.Join(dir, "mercadopago.key")
-	saved, err := secrets.Load[access](path)
+	file, err := secrets.Open[access](filepath.Join(dir, "mercadopago.key"))
 	if err != nil {
 		err = fmt.Errorf("open the token of Mercado Pago: %w", err)
 	}
-	return &Transfers{connection: connection, client: client, path: path, access: saved}, err
-}
-
-func (t *Transfers) get() access {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	return t.access
+	return &Transfers{connection: connection, client: client, access: file}, err
 }
 
 func (t *Transfers) set(changed access) error {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	if err := secrets.Save(t.path, changed); err != nil {
+	err := t.access.Change(func(current *access) error {
+		*current = changed
+		return nil
+	})
+	if err != nil {
 		return fmt.Errorf("save the token of Mercado Pago: %w", err)
 	}
-	t.access = changed
 	return nil
 }
 
 // AccountName returns that of the account that this PC is connected to, and whether there is one.
 func (t *Transfers) AccountName() (string, bool) {
-	current := t.get()
+	current := t.access.Get()
 	return current.Account.Name, current.Token != ""
 }
 
@@ -106,7 +96,7 @@ func (t *Transfers) Connect(ctx context.Context, token string) error {
 func (t *Transfers) Disconnect() error { return t.set(access{}) }
 
 func (t *Transfers) list(ctx context.Context) ([]mercadopago.Transfer, time.Time, error) {
-	current := t.get()
+	current := t.access.Get()
 	if current.Token == "" {
 		return nil, time.Time{}, ErrNotConnected
 	}

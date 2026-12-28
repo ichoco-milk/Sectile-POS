@@ -32,7 +32,7 @@ func openDatabase(t *testing.T) *sql.DB {
 // createProduct adds one with 10 units and returns its ID.
 func createProduct(t *testing.T, db *sql.DB, name, formula string) string {
 	t.Helper()
-	id, err := products.Create(t.Context(), db, products.Details{Name: new(name), Price: &products.Price{CostCents: new(int64(10_000)), Formula: formula}, Quantity: &products.QuantityChange{Kind: products.QuantityCount, Amount: 10}}, nil)
+	id, err := products.Create(t.Context(), db, "", products.Details{Name: new(name), Price: &products.Price{CostCents: new(int64(10_000)), Formula: formula}, Quantity: &products.QuantityChange{Kind: products.QuantityCount, Amount: 10}}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

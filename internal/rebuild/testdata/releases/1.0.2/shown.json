@@ -1,0 +1,279 @@
+{
+ "deviceId": "5pbtlmyTvXnPpGBL7fzq8KHVSqRNHNt2_AfIuvJc1Jc",
+ "records": {
+  "invoice ee7a1296-941d-47c8-a77c-acd83490c649": {
+   "cae": "70000000000001",
+   "caeDue": "2027-01-07",
+   "day": "2026-12-28",
+   "issuer": "20123456786",
+   "items": 1,
+   "number": 1,
+   "point": 5,
+   "sale": "edba7cab-e5c9-4c04-a485-486eb7e04f21",
+   "status": "authorized",
+   "total": 100,
+   "type": 11
+  },
+  "network": {
+   "id": "c38aec4d-52d2-4103-a433-1cfda0bc3b77"
+  },
+  "product 0ab03a42-5f6e-4463-810d-63d30b3d3ec8": {
+   "barcode": "",
+   "cost": null,
+   "formula": "1",
+   "image": "",
+   "name": "Regla",
+   "price": 100,
+   "profit": null,
+   "units": 100
+  },
+  "product 22d04e87-e797-4094-b373-8f00d83d39d5": {
+   "barcode": "",
+   "cost": null,
+   "formula": "1",
+   "image": "4e91000352bbe8ab905abf5885c7faf24de72a2b7922c16d85e7f595cbfdd066",
+   "name": "Goma",
+   "price": 100,
+   "profit": null,
+   "units": 97
+  },
+  "product 56613917-e17e-4d33-9c09-5d86c9a2d61f": {
+   "barcode": "A-1",
+   "cost": null,
+   "formula": "1",
+   "image": "",
+   "name": "Lápiz",
+   "price": 100,
+   "profit": null,
+   "units": 100
+  },
+  "product 7b840abb-4a2c-49b0-b52f-04d4eec1712f": {
+   "barcode": "",
+   "cost": 266400,
+   "formula": "30% + IVA",
+   "image": "",
+   "name": "Papel higiénico Sol x 12",
+   "price": 419047,
+   "profit": 79920,
+   "units": 0
+  },
+  "product a523fe52-425c-413c-990f-2188c6063e75": {
+   "barcode": "",
+   "cost": 364500,
+   "formula": "30% + IVA",
+   "image": "",
+   "name": "Lápices de colores Sol x 12",
+   "price": 573359,
+   "profit": 109350,
+   "units": 24
+  },
+  "product dda5479b-03d7-403d-8e50-a7d5fcc36bc4": {
+   "barcode": "7790001000019",
+   "cost": 123450,
+   "formula": "CUADERNOS",
+   "image": "f1894bf7b4e2148161cdd8bf198c1e94e77842a4833b6a400b2810fbc5de80a5",
+   "name": "Cuaderno",
+   "price": 190977,
+   "profit": 49380,
+   "units": 7
+  },
+  "product e3e1a31d-2e20-4be1-bfe8-d27e7414e364": {
+   "barcode": "",
+   "cost": null,
+   "formula": "1",
+   "image": "",
+   "name": "Regla",
+   "price": 100,
+   "profit": null,
+   "units": 100
+  },
+  "sale 2ba5f8e7-9e08-40d9-ae64-65384bc4454d": {
+   "isCancelled": false,
+   "items": [
+    [
+     "a523fe52-425c-413c-990f-2188c6063e75",
+     "x",
+     1,
+     100
+    ]
+   ],
+   "payments": [
+    [
+     "transfer",
+     100,
+     null,
+     null
+    ]
+   ],
+   "soldAt": 1798496114673,
+   "ticket": "A-0003"
+  },
+  "sale 4735a246-8d2d-4109-a9f6-cb5f533a1761": {
+   "isCancelled": false,
+   "items": [
+    [
+     "dda5479b-03d7-403d-8e50-a7d5fcc36bc4",
+     "Cuaderno",
+     3,
+     190000
+    ],
+    [
+     "22d04e87-e797-4094-b373-8f00d83d39d5",
+     "Goma",
+     1,
+     100
+    ]
+   ],
+   "payments": [
+    [
+     "transfer",
+     70100,
+     null,
+     "1234567890"
+    ],
+    [
+     "cash",
+     500000,
+     600000,
+     null
+    ]
+   ],
+   "soldAt": 1798496114682,
+   "ticket": "A-0005"
+  },
+  "sale 67bbf154-1af6-46a1-adbd-be2fc23153ac": {
+   "isCancelled": false,
+   "items": [
+    [
+     "a523fe52-425c-413c-990f-2188c6063e75",
+     "x",
+     1,
+     100
+    ],
+    [
+     "22d04e87-e797-4094-b373-8f00d83d39d5",
+     "x",
+     1,
+     100
+    ]
+   ],
+   "payments": [
+    [
+     "transfer",
+     200,
+     null,
+     null
+    ]
+   ],
+   "soldAt": 1798496114674,
+   "ticket": "A-0004"
+  },
+  "sale 87bf159d-5a5d-4dba-9664-023e8ad987f9": {
+   "isCancelled": true,
+   "items": [
+    [
+     "22d04e87-e797-4094-b373-8f00d83d39d5",
+     "x",
+     1,
+     100
+    ],
+    [
+     "56613917-e17e-4d33-9c09-5d86c9a2d61f",
+     "x",
+     1,
+     100
+    ]
+   ],
+   "payments": [
+    [
+     "transfer",
+     200,
+     null,
+     null
+    ]
+   ],
+   "soldAt": 1798496114488,
+   "ticket": "A-0001"
+  },
+  "sale edba7cab-e5c9-4c04-a485-486eb7e04f21": {
+   "isCancelled": false,
+   "items": [
+    [
+     "22d04e87-e797-4094-b373-8f00d83d39d5",
+     "x",
+     1,
+     100
+    ]
+   ],
+   "payments": [
+    [
+     "transfer",
+     100,
+     null,
+     null
+    ]
+   ],
+   "soldAt": 1798496114491,
+   "ticket": "A-0002"
+  },
+  "settings of invoices": {
+   "address": "Mitre 1",
+   "cuit": "20123456786",
+   "identifyFrom": 500000,
+   "name": "Kiosco",
+   "vat": 1050
+  },
+  "settings of payments": {
+   "alias": "kiosco.mitre.mp",
+   "cashStep": 5000
+  },
+  "settings of receipts": {
+   "design": {
+    "components": [
+     {
+      "id": "a",
+      "options": {
+       "image": "00000000-0000-4000-8000-000000000001"
+      },
+      "type": "image"
+     },
+     {
+      "id": "b",
+      "options": null,
+      "type": "items"
+     },
+     {
+      "id": "c",
+      "options": null,
+      "type": "total"
+     },
+     {
+      "id": "d",
+      "options": null,
+      "type": "notice"
+     }
+    ],
+    "paperWidthMm": 58,
+    "textSize": "small"
+   },
+   "images": {
+    "00000000-0000-4000-8000-000000000001": "iVBORw0KGgpsb2dv"
+   }
+  },
+  "variable 22658498-38f9-4260-bb32-3b900a37b75c": {
+   "formula": "21%",
+   "isTax": true,
+   "name": "IVA"
+  },
+  "variable 35d1287b-7c38-4d73-9263-b70c4c69c583": {
+   "formula": "10,5%",
+   "isTax": true,
+   "name": "IMPUESTO"
+  },
+  "variable cce0a935-862f-4410-af0b-fa6a2a5c2170": {
+   "formula": "40% + IMPUESTO",
+   "isTax": false,
+   "name": "CUADERNOS"
+  }
+ }
+}

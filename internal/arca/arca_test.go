@@ -201,21 +201,21 @@ func TestEachProblemHasItsReason(t *testing.T) {
 		{arcatest.Failure{Fault: "wsn.unavailable"}, arca.ReasonUnavailable},
 		{arcatest.Failure{Fault: "cms.bad"}, arca.ReasonRefused},
 	} {
-		server.Fail = func(string) *arcatest.Failure { return &test.failure }
+		server.Fail(func(string) *arcatest.Failure { return &test.failure })
 		if _, err := server.Client().Login(t.Context(), login); arca.ReasonOf(err) != test.want {
 			t.Errorf("%+v: got %v, want %s", test.failure, err, test.want)
 		}
 	}
-	server.Fail = func(string) *arcatest.Failure {
+	server.Fail(func(string) *arcatest.Failure {
 		return &arcatest.Failure{Code: 600, Message: "ValidacionDeToken: No aparecio CUIT en lista de relaciones: 20123456786"}
-	}
+	})
 	if _, err := server.Client().LastNumber(t.Context(), access, 5, arca.InvoiceB); arca.ReasonOf(err) != arca.ReasonNotLinked {
 		t.Errorf("got %v, want that nobody linked it", err)
 	}
 	for code, want := range map[int64]arca.Reason{
 		500: arca.ReasonUnavailable, 600: arca.ReasonTicket, 601: arca.ReasonNotLinked, 11_002: arca.ReasonRefused,
 	} {
-		server.Fail = func(string) *arcatest.Failure { return &arcatest.Failure{Code: code, Message: "Algo"} }
+		server.Fail(func(string) *arcatest.Failure { return &arcatest.Failure{Code: code, Message: "Algo"} })
 		if _, err := server.Client().LastNumber(t.Context(), access, 5, arca.InvoiceB); arca.ReasonOf(err) != want {
 			t.Errorf("%d: got %v, want %s", code, err, want)
 		}

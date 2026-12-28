@@ -16,6 +16,7 @@ import (
 	"sync"
 	"time"
 
+	"pos/internal/background"
 	"pos/internal/database"
 	"pos/internal/rebuild"
 	"pos/internal/store"
@@ -71,7 +72,7 @@ func (k *Keeper) Start() (stop func()) {
 	stopping, stopped := make(chan struct{}), make(chan struct{})
 	ctx, cancel := context.WithCancel(context.Background())
 	var checking sync.WaitGroup
-	checking.Go(func() { k.checkAfterCut(ctx) })
+	checking.Go(func() { k.contain(func() { k.checkAfterCut(ctx) }) })
 	go func() {
 		defer close(stopped)
 		ticker := time.NewTicker(checkInterval)
@@ -79,11 +80,11 @@ func (k *Keeper) Start() (stop func()) {
 		for {
 			select {
 			case <-ticker.C:
-				k.copyIf(k.isTime)
+				k.contain(func() { k.copyIf(k.isTime) })
 			case <-k.asked:
-				k.copyIf(func(store.BackupFolder, int64) bool { return true })
+				k.contain(func() { k.copyIf(func(store.BackupFolder, int64) bool { return true }) })
 			case <-stopping:
-				k.copyIf(hasNews)
+				k.contain(func() { k.copyIf(hasNews) })
 				return
 			}
 		}
@@ -94,6 +95,14 @@ func (k *Keeper) Start() (stop func()) {
 		close(stopping)
 		<-stopped
 	}
+}
+
+// contain keeps a mistake in a copy from closing the app. The next one tries again, and home says that the last one is old.
+func (k *Keeper) contain(task func()) {
+	_ = background.Contain(k.logger, "copy the data", func() error {
+		task()
+		return nil
+	})
 }
 
 // checkAfterCut looks for damage if the power went off, or the like, while the database was open. That is what damages one, and

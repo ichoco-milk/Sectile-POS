@@ -81,13 +81,16 @@ wails3 task build:installer  # bin/pos-installer.exe, which includes the app
 
 ### Release
 
-1. Build it with its version, which has to be higher than the last one:
+1. Commit what goes in it, and build it with its version, which has to be higher than the last one:
 
    ```sh
    wails3 task release VERSION=1.0.0
    ```
 
-2. Create a GitHub release whose tag is that same version, such as `v1.0.0`, and upload `bin/pos-installer.exe` and
+   It runs all the checks and tests first, and stops if something fails. In the end it makes a commit and a tag with the
+   version, only in this PC, and says how to publish them.
+
+2. Push them, create a GitHub release with that tag, and upload `bin/pos-installer.exe` and
    `bin/pos.exe`, the portable version. Keep those names.
 
 If the tag is higher than the version of the installer, the app offers the same update again and again.

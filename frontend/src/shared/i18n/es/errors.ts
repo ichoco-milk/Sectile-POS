@@ -20,6 +20,9 @@ export const errors: Record<ApiError['code'], string> = {
   copy_unusable: 'Esa copia está dañada o no es del POS',
   customer_unidentified: 'Por este monto hay que identificar al cliente, con su DNI o su CUIT',
   database_damaged: 'Una parte de los datos está dañada. Se repara desde Copia de seguridad, en Configuración',
+  database_busy: 'Los datos se están preparando. Probá de nuevo en un momento',
+  database_missing: 'No se encuentra el archivo con tus datos. Puede haberlo borrado un antivirus o alguien por error',
+  database_newer: 'Estos datos son de una versión más nueva del programa. Actualizalo para usarlos: están enteros',
   database_unavailable: 'Base de datos no disponible',
   device_blocked:
     'Esa PC está en la red, pero su firewall no deja que esta se conecte. En esa PC entrá en Equipos y tocá Permitir en Windows. Si no aparece ese botón, fijate en su antivirus',

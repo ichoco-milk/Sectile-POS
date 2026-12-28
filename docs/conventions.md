@@ -23,7 +23,7 @@ so that the PCs of the shop do not find it.
 
 ## Data
 
-- **App data** is in `%APPDATA%\POS`: `pos.db`, `pos.log`, `pos.log.old`, `backups` and
+- **App data** is in `%APPDATA%\POS`: `pos.db`, `pos.db.made`, `pos.log`, `pos.log.old`, `backups` and
   `device.key`. Set `POS_DATA_DIR` to use another folder.
 - **`device.key` is what tells this PC from the others.** Only the same user of the same PC can read
   it, so a folder that is copied to another PC gives that one an identity of its own.
@@ -160,6 +160,26 @@ so that the PCs of the shop do not find it.
 - **The installer replaces the app** (`pos-installer.exe /update`). It waits for it to be closed, and opens it again as the
   user. The portable version cannot do it, so it only leads to GitHub.
 - **`POS_NO_UPDATES` turns it off,** as in the tests.
+
+## What was released
+
+Shops have data of every version, so an update must understand all of it.
+
+- **`internal/rebuild/testdata/releases` has a database of each version,** with what it showed. The tests open each one with the
+  version of now, make its tables again, and expect the same. `wails3 task release` adds that of the new version.
+- **`internal/replication/testdata/formats` has the formats of each version:** its migrations, and the fields of its events. The
+  tests fail if a migration that was released changes, or if a field goes away or gets another type.
+- **A new field or type of event needs a new migration,** even if it only has a comment. A PC that got one before it was updated
+  tries it again only when `SchemaVersion` changes. The tests notice it.
+- **Never write those files again.** If a test fails, the change is what has to be different.
+- **`1.0.2+4adf269` is what was built as 1.0.2 after its tag,** with one migration more. Since then, the release makes the tag.
+- **When the app keeps something new,** add it to `fillForRelease` and `shown` in `internal/rebuild/release_test.go`.
+
+## Background tasks
+
+- **Whatever runs in a goroutine goes through `background.Contain`.** A panic there would close the app in the middle of a sale.
+  It goes to the log, and the task goes on as if it had failed. What it holds has to be released with `defer`.
+- **An event that makes `Apply` panic is kept apart,** as one that this version does not understand.
 
 ## Money and formulas
 

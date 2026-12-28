@@ -15,6 +15,10 @@ var (
 	ErrDamaged = errors.New("the database is damaged")
 	// ErrUnusable means that a file is not a copy of a POS database, or that it is damaged.
 	ErrUnusable = errors.New("the file is not a whole copy of a POS database")
+	// ErrMissing means that the file of a database that there was is gone, such as because an antivirus took it.
+	ErrMissing = errors.New("the file of the database is gone")
+	// ErrBusy means that the database is being replaced, such as by a repair.
+	ErrBusy = errors.New("the database is being replaced")
 	// ErrNewer means that a newer version of the app made the file.
 	ErrNewer = errors.New("the file is of a newer version of the app")
 )

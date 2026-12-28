@@ -145,6 +145,7 @@ Any of them can take another one out, or leave. Both go on with the data that th
 | `internal/mercadopago` | Reads which transfers arrived to an account. No database. `mercadopagotest` is a Mercado Pago for the tests | nothing |
 | `internal/qr` | Draws a QR. Pure | nothing |
 | `internal/secrets` | Encrypts what only this user of Windows may read | nothing |
+| `internal/background` | Keeps a mistake in a background task from closing the app | nothing |
 | `internal/formula` | Parser and calculator of formulas. Pure: no database, no HTTP | nothing |
 | `internal/excel` | Writes the files with the data, and plans and does an import | `xlsx`, `products`, `sales`, `variables`, `formula`, `barcodes`, `events`, `store` |
 | `internal/xlsx` | Reads and writes files of Excel, without libraries of others. Knows nothing about the shop. No database | nothing |

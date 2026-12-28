@@ -42,7 +42,7 @@ func currentDB(t *testing.T, keeper *Keeper) *sql.DB {
 
 func addProduct(t *testing.T, db *sql.DB, name string) {
 	t.Helper()
-	if _, err := products.Create(t.Context(), db, products.Details{Name: new(name), Price: &products.Price{Formula: "1000"}}, nil); err != nil {
+	if _, err := products.Create(t.Context(), db, "", products.Details{Name: new(name), Price: &products.Price{Formula: "1000"}}, nil); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -61,7 +61,7 @@ func addPhoto(t *testing.T, db *sql.DB, name string, seed byte) photo {
 		t.Fatal(err)
 	}
 	details := products.Details{Name: new(name), Price: &products.Price{Formula: "1000"}}
-	if _, err := products.Create(t.Context(), db, details, &image); err != nil {
+	if _, err := products.Create(t.Context(), db, "", details, &image); err != nil {
 		t.Fatal(err)
 	}
 	return photo{fmt.Sprintf("%x", sha256.Sum256(content)), content}

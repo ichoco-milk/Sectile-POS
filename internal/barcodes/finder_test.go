@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -67,6 +68,7 @@ func find(t *testing.T, web web, barcode string) (Match, error) {
 
 func checkMatch(t *testing.T, web web, wantName, wantNameSource, wantImageSource string) {
 	t.Helper()
+	web = maps.Clone(web) // What it does not wait for may still be asking when the test changes the web.
 	match, err := find(t, web, barcode)
 	if err != nil {
 		t.Fatal(err)

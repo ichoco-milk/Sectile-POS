@@ -72,7 +72,7 @@ func (p *pc) exec(statement string, args ...any) {
 
 func (p *pc) createProduct(name string, image *products.Image) string {
 	p.t.Helper()
-	id, err := products.Create(p.t.Context(), p.db(), products.Details{
+	id, err := products.Create(p.t.Context(), p.db(), "", products.Details{
 		Name: &name, Price: &products.Price{Formula: "1"}, Quantity: &products.QuantityChange{Kind: products.QuantityCount, Amount: 100},
 	}, image)
 	p.check(err)
@@ -430,7 +430,7 @@ func TestTheTablesAreMadeAgainAfterAnUpdate(t *testing.T) {
 		t.Errorf("the second time: got %v, %v, want nothing to do", wasNeeded, err)
 	}
 	p.check(p.connection.Close())
-	if got := p.files(); !slices.Equal(got, []string{"pos.db"}) {
+	if got := p.files(); !slices.Equal(got, []string{"pos.db", "pos.db.made"}) {
 		t.Errorf("got the files %q, want only the database", got)
 	}
 }

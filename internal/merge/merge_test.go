@@ -49,7 +49,7 @@ func (p *pc) db() *sql.DB {
 
 func (p *pc) addProduct(name, barcode, formula string, quantity int64) string {
 	p.t.Helper()
-	id, err := products.Create(p.t.Context(), p.db(), products.Details{
+	id, err := products.Create(p.t.Context(), p.db(), "", products.Details{
 		Name: &name, Barcode: &barcode, Price: &products.Price{CostCents: new(int64(1000)), Formula: formula},
 		Quantity: &products.QuantityChange{Kind: products.QuantityCount, Amount: quantity},
 	}, nil)

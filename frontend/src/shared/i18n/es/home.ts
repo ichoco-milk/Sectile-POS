@@ -13,4 +13,8 @@ export const home = {
   databaseConnecting: 'Conectando…',
   databaseReady: 'Base de datos lista',
   recover: 'Recuperar una copia',
+  startOver: 'Empezar de cero',
+  startOverQuestion: '¿Empezar sin los datos que tenías?',
+  startOverWarning:
+    'El programa queda vacío, sin productos ni ventas. Si tenés una copia de seguridad, cancelá y elegí «Recuperar una copia».',
 }

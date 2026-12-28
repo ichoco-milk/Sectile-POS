@@ -135,12 +135,12 @@ func TestInvoicesReportWhatARCASays(t *testing.T) {
 	server := arcatest.New(t)
 	handler := newInvoicingHandler(t, server)
 	prepareInvoicing(t, handler, server)
-	server.Fail = func(operation string) *arcatest.Failure {
+	server.Fail(func(operation string) *arcatest.Failure {
 		if operation == "FECAESolicitar" {
 			return &arcatest.Failure{Code: 10015, Message: "El DNI no existe"}
 		}
 		return nil
-	}
+	})
 	checkStatus(t, send(handler, http.MethodPut, "/api/sales/"+saleID, saleOfYerba), http.StatusOK)
 	checkStatus(t, send(handler, http.MethodPost, invoicesOfASale, anyCustomer), http.StatusOK)
 	rejected := waitForInvoice(t, handler, contract.InvoiceStatusRejected)

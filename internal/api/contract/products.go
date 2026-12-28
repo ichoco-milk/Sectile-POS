@@ -77,6 +77,9 @@ type SeparationInput struct {
 // null, so that saving does not undo what another PC did meanwhile. A new product needs a name and a
 // price.
 type ProductInput struct {
+	// ID is the one that a new product gets. Each form has its own, so that saving again after an answer that did not arrive does
+	// not make another product.
+	ID string `json:"id,omitempty"`
 	// Revision is that of the product when the user began. It is empty for a new one.
 	Revision string  `json:"revision"`
 	Name     *string `json:"name" tstype:"string | null,required"`

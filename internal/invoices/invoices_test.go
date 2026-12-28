@@ -88,7 +88,7 @@ func (s *shop) db() *sql.DB {
 // sell returns the ID of a sale of something that costs $ 100 and has a 21 % of IVA.
 func (s *shop) sell() string {
 	s.t.Helper()
-	id, err := products.Create(s.t.Context(), s.db(), products.Details{
+	id, err := products.Create(s.t.Context(), s.db(), "", products.Details{
 		Name: new("Yerba " + uuid.NewString()), Price: &products.Price{CostCents: new(int64(10_000)), Formula: "IVA"},
 	}, nil)
 	s.check(err)
@@ -221,12 +221,12 @@ func TestALostAnswerDoesNotInvoiceTwice(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			s := newShop(t)
 			first, second := s.request(s.sell(), anybody), s.request(s.sell(), anybody)
-			s.server.Fail = func(operation string) *arcatest.Failure {
+			s.server.Fail(func(operation string) *arcatest.Failure {
 				if operation == "FECAESolicitar" {
 					return &failure
 				}
 				return nil
-			}
+			})
 			if err := s.sendAll(t.Context()); err == nil {
 				t.Fatal("it did not say that the answer was lost")
 			}
@@ -240,7 +240,7 @@ func TestALostAnswerDoesNotInvoiceTwice(t *testing.T) {
 			}
 			// It also remembers after closing the app.
 			s.open()
-			s.server.Fail = nil
+			s.server.Fail(nil)
 			s.check(s.sendAll(t.Context()))
 			s.checkStatus(first, StatusAuthorized, 1)
 			s.checkStatus(second, StatusAuthorized, 2)
@@ -254,13 +254,13 @@ func TestANumberThatSomebodyElseUsedIsLeftToThem(t *testing.T) {
 	s := newShop(t)
 	id := s.request(s.sell(), anybody)
 	isFirst := true
-	s.server.Fail = func(operation string) *arcatest.Failure {
+	s.server.Fail(func(operation string) *arcatest.Failure {
 		if operation == "FECAESolicitar" && isFirst {
 			isFirst = false
 			return &arcatest.Failure{Drop: true}
 		}
 		return nil
-	}
+	})
 	if s.sendAll(t.Context()) == nil {
 		t.Fatal("it did not fail")
 	}
@@ -306,12 +306,12 @@ func TestARejectedInvoiceCanBeAskedForAgain(t *testing.T) {
 	s := newShop(t)
 	sale := s.sell()
 	id := s.request(sale, anybody)
-	s.server.Fail = func(operation string) *arcatest.Failure {
+	s.server.Fail(func(operation string) *arcatest.Failure {
 		if operation == "FECAESolicitar" {
 			return &arcatest.Failure{Code: 10_063, Message: "El CUIT informado no está activo"}
 		}
 		return nil
-	}
+	})
 	s.check(s.sendAll(t.Context()))
 	s.checkStatus(id, StatusRejected, 1)
 	toCheck, err := s.ListToCheck(t.Context(), s.db())
@@ -321,7 +321,7 @@ func TestARejectedInvoiceCanBeAskedForAgain(t *testing.T) {
 		t.Errorf("got %+v, want one to ask for again because of %v", toCheck, want)
 	}
 
-	s.server.Fail = nil
+	s.server.Fail(nil)
 	again := s.request(sale, anybody)
 	s.check(s.sendAll(t.Context()))
 	s.checkStatus(id, StatusRejected, 1)
@@ -442,14 +442,14 @@ func TestAnInvoiceThatIsGivenUpMeanwhileIsNotSent(t *testing.T) {
 				s := newShop(t)
 				sale := s.sell()
 				id := s.request(sale, anybody)
-				s.server.Fail = func(current string) *arcatest.Failure {
+				s.server.Fail(func(current string) *arcatest.Failure {
 					if current == operation {
 						s.check(giveUp(s, sale, id))
 					}
 					return nil
-				}
+				})
 				s.check(s.sendAll(t.Context()))
-				s.server.Fail = nil
+				s.server.Fail(nil)
 				s.check(s.sendAll(t.Context()))
 				s.checkStatus(id, StatusDiscarded, 0)
 				s.checkAuthorizedCount(0)
@@ -463,13 +463,13 @@ func TestAnInvoiceThatIsAskedForAgainMeanwhileIsSentOnce(t *testing.T) {
 	sale := s.sell()
 	first := s.request(sale, anybody)
 	var second string
-	s.server.Fail = func(operation string) *arcatest.Failure {
+	s.server.Fail(func(operation string) *arcatest.Failure {
 		if operation == "Login" {
 			s.check(s.Discard(t.Context(), s.db(), first))
 			second = s.request(sale, anybody)
 		}
 		return nil
-	}
+	})
 	s.check(s.sendAll(t.Context()))
 	s.check(s.sendAll(t.Context()))
 	s.checkStatus(first, StatusDiscarded, 0)

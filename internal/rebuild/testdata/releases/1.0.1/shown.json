@@ -1,0 +1,246 @@
+{
+ "deviceId": "5mJtGKEbptjY9kDNuyC46MBccXUxFt1ufVcnOrHfCGk",
+ "records": {
+  "invoice 97439808-8fef-4a8c-a704-c7ffe913da6e": {
+   "cae": "70000000000001",
+   "caeDue": "2027-01-07",
+   "day": "2026-12-28",
+   "issuer": "20123456786",
+   "items": 1,
+   "number": 1,
+   "point": 5,
+   "sale": "38334a94-bbe5-4660-af89-7d32a1b13dd3",
+   "status": "authorized",
+   "total": 100,
+   "type": 11
+  },
+  "network": {
+   "id": "f7dc2655-1aef-4205-b121-5bcbc64df28e"
+  },
+  "product 25c12a11-af3f-4197-a67e-534d55eaa5cd": {
+   "barcode": "",
+   "cost": null,
+   "formula": "1",
+   "image": "",
+   "name": "Regla",
+   "price": 100,
+   "profit": null,
+   "units": 100
+  },
+  "product 45e2f679-9945-427d-8801-e68ee5cf33ad": {
+   "barcode": "",
+   "cost": 334400,
+   "formula": "30% + IVA",
+   "image": "",
+   "name": "Cuaderno tapa dura Del Valle 200 hojas",
+   "price": 526011,
+   "profit": 100320,
+   "units": 66
+  },
+  "product 56b14390-eeff-4f4f-afd4-cc6c1382beb6": {
+   "barcode": "A-1",
+   "cost": null,
+   "formula": "1",
+   "image": "",
+   "name": "Lápiz",
+   "price": 100,
+   "profit": null,
+   "units": 100
+  },
+  "product 7b6e6d2b-cb47-488a-862a-dec5e71645fe": {
+   "barcode": "7790001000019",
+   "cost": 123450,
+   "formula": "CUADERNOS",
+   "image": "f1894bf7b4e2148161cdd8bf198c1e94e77842a4833b6a400b2810fbc5de80a5",
+   "name": "Cuaderno",
+   "price": 190977,
+   "profit": 49380,
+   "units": 7
+  },
+  "product 92a14d4f-6b7f-4198-8cdc-6177ebf4a09e": {
+   "barcode": "",
+   "cost": null,
+   "formula": "1",
+   "image": "",
+   "name": "Regla",
+   "price": 100,
+   "profit": null,
+   "units": 100
+  },
+  "product 9337f519-8505-42ee-9948-1a4fd5a73193": {
+   "barcode": "",
+   "cost": null,
+   "formula": "1",
+   "image": "4e91000352bbe8ab905abf5885c7faf24de72a2b7922c16d85e7f595cbfdd066",
+   "name": "Goma",
+   "price": 100,
+   "profit": null,
+   "units": 97
+  },
+  "product e976e5d8-9d24-4363-b46f-702124c9aba0": {
+   "barcode": "",
+   "cost": 444600,
+   "formula": "30% + IVA",
+   "image": "",
+   "name": "Cuaderno tapa dura Sol 98 hojas",
+   "price": 699356,
+   "profit": 133380,
+   "units": 1
+  },
+  "sale 0c96c130-66bc-4f08-9fd9-b427f7b407e7": {
+   "isCancelled": true,
+   "items": [
+    [
+     "9337f519-8505-42ee-9948-1a4fd5a73193",
+     "x",
+     1,
+     100
+    ],
+    [
+     "56b14390-eeff-4f4f-afd4-cc6c1382beb6",
+     "x",
+     1,
+     100
+    ]
+   ],
+   "payments": [
+    [
+     "transfer",
+     200,
+     null,
+     null
+    ]
+   ],
+   "soldAt": 1798496114504,
+   "ticket": "A-0001"
+  },
+  "sale 13fd7ddd-8f50-4871-bea2-1846ffbcecd3": {
+   "isCancelled": false,
+   "items": [
+    [
+     "45e2f679-9945-427d-8801-e68ee5cf33ad",
+     "x",
+     1,
+     100
+    ]
+   ],
+   "payments": [
+    [
+     "transfer",
+     100,
+     null,
+     null
+    ]
+   ],
+   "soldAt": 1798496114580,
+   "ticket": "A-0003"
+  },
+  "sale 38334a94-bbe5-4660-af89-7d32a1b13dd3": {
+   "isCancelled": false,
+   "items": [
+    [
+     "9337f519-8505-42ee-9948-1a4fd5a73193",
+     "x",
+     1,
+     100
+    ]
+   ],
+   "payments": [
+    [
+     "transfer",
+     100,
+     null,
+     null
+    ]
+   ],
+   "soldAt": 1798496114509,
+   "ticket": "A-0002"
+  },
+  "sale 46f0aaa8-1b6a-41fd-ba5c-8b5ab042230c": {
+   "isCancelled": false,
+   "items": [
+    [
+     "7b6e6d2b-cb47-488a-862a-dec5e71645fe",
+     "Cuaderno",
+     3,
+     190000
+    ],
+    [
+     "9337f519-8505-42ee-9948-1a4fd5a73193",
+     "Goma",
+     1,
+     100
+    ]
+   ],
+   "payments": [
+    [
+     "transfer",
+     70100,
+     null,
+     "1234567890"
+    ],
+    [
+     "cash",
+     500000,
+     600000,
+     null
+    ]
+   ],
+   "soldAt": 1798496114589,
+   "ticket": "A-0005"
+  },
+  "sale 601c5aca-8a42-402b-9175-a5caf0b6d24c": {
+   "isCancelled": false,
+   "items": [
+    [
+     "45e2f679-9945-427d-8801-e68ee5cf33ad",
+     "x",
+     1,
+     100
+    ],
+    [
+     "9337f519-8505-42ee-9948-1a4fd5a73193",
+     "x",
+     1,
+     100
+    ]
+   ],
+   "payments": [
+    [
+     "transfer",
+     200,
+     null,
+     null
+    ]
+   ],
+   "soldAt": 1798496114580,
+   "ticket": "A-0004"
+  },
+  "settings of invoices": {
+   "address": "Mitre 1",
+   "cuit": "20123456786",
+   "identifyFrom": 500000,
+   "name": "Kiosco",
+   "vat": 1050
+  },
+  "settings of payments": {
+   "alias": "kiosco.mitre.mp",
+   "cashStep": 5000
+  },
+  "variable 22658498-38f9-4260-bb32-3b900a37b75c": {
+   "formula": "21%",
+   "isTax": true,
+   "name": "IVA"
+  },
+  "variable 710f5b61-9c1d-4edc-bf05-e03018c06788": {
+   "formula": "10,5%",
+   "isTax": true,
+   "name": "IMPUESTO"
+  },
+  "variable 9920f32d-c566-4531-9e31-e6f1d61aee14": {
+   "formula": "40% + IMPUESTO",
+   "isTax": false,
+   "name": "CUADERNOS"
+  }
+ }
+}

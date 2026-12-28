@@ -29,7 +29,7 @@ This guide is language-agnostic. Apply each rule using the idioms of the languag
 | Lint and type check | `wails3 task check` |
 | Build | `wails3 task build` (output in `bin/`) |
 | Build the installer | `wails3 task build:installer` (on Windows, needs [NSIS](https://nsis.sourceforge.io)) |
-| Build a release for GitHub | `wails3 task release VERSION=1.0.0` (sets the version, and builds the installer) |
+| Build a release for GitHub | `wails3 task release VERSION=1.0.0` (tests, sets the version, builds the installer, and makes a commit and a tag) |
 | Create a migration | Add `internal/database/migrations/NNNN_name.sql`; it is applied when the app starts |
 | Regenerate code or API client | `wails3 task generate`, after changing a migration, a query or the API contract |
 

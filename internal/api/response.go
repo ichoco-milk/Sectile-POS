@@ -2,6 +2,7 @@ package api
 
 import (
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"net/http"
 
@@ -19,6 +20,12 @@ func writeDatabaseUnavailable(w http.ResponseWriter, logger *slog.Logger, err er
 	switch {
 	case database.IsDamaged(err):
 		code = contract.ErrorCodeDatabaseDamaged
+	case errors.Is(err, database.ErrMissing):
+		code = contract.ErrorCodeDatabaseMissing
+	case errors.Is(err, database.ErrNewer):
+		code = contract.ErrorCodeDatabaseNewer
+	case errors.Is(err, database.ErrBusy):
+		code = contract.ErrorCodeDatabaseBusy
 	case database.IsFull(err):
 		code = contract.ErrorCodeDiskFull
 	}

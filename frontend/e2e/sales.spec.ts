@@ -444,3 +444,33 @@ test('goes through the days with sales, and their pages', async ({ page }) => {
   await page.getByLabel('Día', { exact: true }).fill('2025-12-24')
   await expect(title).toHaveText('miércoles, 24 de diciembre de 2025')
 })
+
+test('keeps what it understands of a sale of another version, and says that there was more', async ({ page, request }) => {
+  const { yerba, lapiz } = await startSelling(page, request)
+  await page.evaluate(
+    ([yerba, lapiz]) => {
+      const items = [
+        { productId: yerba, name: 'Yerba', quantity: 2, priceCents: 435_050 },
+        { productId: lapiz, name: 'Lápiz', quantity: { grams: 300 }, priceCents: 100_000, isPriceAsked: false },
+      ]
+      localStorage.setItem('pos.cart', JSON.stringify({ id: crypto.randomUUID(), startedAt: '2026-12-01T12:00:00Z', items, table: 4 }))
+    },
+    [yerba, lapiz],
+  )
+  await page.reload()
+  await expect(items(page)).toHaveText([/Yerba/])
+  await expect(total(page)).toHaveText('$ 8.701')
+  const warning = page.getByRole('alert').filter({ hasText: 'No se pudo recuperar todo lo que tenía la venta' })
+  await expect(warning).toBeVisible()
+
+  // It stays until the sale ends, even if the app closes.
+  await scan(page, LAPIZ)
+  await expect(items(page)).toHaveCount(2)
+  await page.reload()
+  await expect(items(page)).toHaveCount(2)
+  await expect(warning).toBeVisible()
+  await charge(page)
+  await page.keyboard.press('Enter')
+  await expect(charged(page)).toBeVisible()
+  await expect(warning).toBeHidden()
+})

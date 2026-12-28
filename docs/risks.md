@@ -30,6 +30,9 @@ Facts that are easy to miss and costly to learn late. How the code is written is
   close the app, delete `pos.db`, `pos.db-wal` and `pos.db-shm`, put the copy in their place with
   the name `pos.db`, and open the version before. What was done after the copy is lost. The daily
   copies only help if they are older than the new version.
+- **`pos.db.made` tells that there was a database.** If `pos.db` is gone, such as because an antivirus took it, the app says so
+  instead of opening with nothing. Deleting both files is starting again. A PC has it since the first time that it opens a
+  version from after December 28, 2026.
 - **The last seconds of a sale that is being made can be lost** if the power goes off, because the
   browser takes a while to write its storage to the disk. One that was charged is not lost.
 

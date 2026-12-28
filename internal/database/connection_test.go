@@ -109,7 +109,7 @@ func TestReplaceUsesTheCopyAndKeepsWhatThereWas(t *testing.T) {
 	if err := connection.Close(); err != nil {
 		t.Fatal(err)
 	}
-	if names := listFolder(t, dir); !slices.Equal(names, []string{"backups", "pos.db"}) {
+	if names := listFolder(t, dir); !slices.Equal(names, []string{"backups", "pos.db", "pos.db.made"}) {
 		t.Errorf("files = %q", names)
 	}
 	names := listFolder(t, filepath.Join(dir, backupFolder))
@@ -386,7 +386,7 @@ func TestReplaceLeavesEverythingAsItWasIfTheCopyCannotBeUsed(t *testing.T) {
 	if err := connection.Close(); err != nil {
 		t.Fatal(err)
 	}
-	if names := listFolder(t, dir); !slices.Equal(names, []string{"backups", "pos.db"}) {
+	if names := listFolder(t, dir); !slices.Equal(names, []string{"backups", "pos.db", "pos.db.made"}) {
 		t.Errorf("files = %q", names)
 	}
 }
@@ -396,4 +396,107 @@ func writeFile(t *testing.T, path, content string) {
 	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
 		t.Fatal(err)
 	}
+}
+
+func TestADatabaseThatIsGoneIsNotTakenForTheFirstOne(t *testing.T) {
+	connection, dir := connect(t, "LOST")
+	copyInto(t, connection, dir)
+	if err := connection.Close(); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(dir, "pos.db")
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	reopen := func() *Connection {
+		connection := NewConnection(path, "pc")
+		t.Cleanup(func() { connection.Close() })
+		return connection
+	}
+
+	connection = reopen()
+	for range 2 {
+		if _, err := connection.Get(t.Context()); !errors.Is(err, ErrMissing) {
+			t.Fatalf("got %v, want ErrMissing", err)
+		}
+	}
+	if _, err := os.Stat(path); err == nil {
+		t.Error("an empty one took its place")
+	}
+	replaceWithCopied(t, connection)
+	checkVariable(t, connection, "LOST")
+
+	// The user may also want to go on without it, and only then.
+	if err := connection.StartOver(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	checkVariable(t, connection, "LOST")
+	if err := errors.Join(connection.Close(), os.Remove(path), os.WriteFile(path+"-wal", []byte("left"), 0o600)); err != nil {
+		t.Fatal(err)
+	}
+	connection = reopen()
+	if err := connection.StartOver(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	db, err := connection.Get(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	checkQuery(t, db, "variables that the user made", "SELECT count(*) FROM variables WHERE id = 'mine'", "0")
+	left := listFolder(t, filepath.Join(dir, backupFolder))
+	if !slices.ContainsFunc(left, func(name string) bool { return strings.HasSuffix(name, "-wal") }) {
+		t.Errorf("what was left of it is not in %q", left)
+	}
+}
+
+func TestADatabaseOfANewerVersionIsToldApart(t *testing.T) {
+	connection, dir := connect(t, "NEW")
+	db, err := connection.Get(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec("PRAGMA user_version = 9999"); err != nil {
+		t.Fatal(err)
+	}
+	if err := connection.Close(); err != nil {
+		t.Fatal(err)
+	}
+	connection = NewConnection(filepath.Join(dir, "pos.db"), "pc")
+	defer connection.Close()
+	if _, err := connection.Get(t.Context()); !errors.Is(err, ErrNewer) {
+		t.Errorf("got %v, want ErrNewer", err)
+	}
+}
+
+func TestUseDoesNotWaitForAReplacementLongerThanAsked(t *testing.T) {
+	connection, dir := connect(t, "KEPT")
+	copyInto(t, connection, dir)
+	started, end := make(chan struct{}), make(chan struct{})
+	replaced := make(chan error, 1)
+	go func() {
+		_, err := connection.Replace(t.Context(), copiedName, nil, func(context.Context, string) error {
+			close(started)
+			<-end
+			return nil
+		})
+		replaced <- err
+	}()
+	<-started
+	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Millisecond)
+	defer cancel()
+	used := make(chan error, 1)
+	go func() { used <- connection.Use(ctx, func(*sql.DB) { t.Error("it was used meanwhile") }) }()
+	select {
+	case err := <-used:
+		if !errors.Is(err, ErrBusy) {
+			t.Errorf("got %v, want ErrBusy", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Error("it goes on waiting")
+	}
+	close(end)
+	if err := <-replaced; err != nil {
+		t.Fatal(err)
+	}
+	checkVariable(t, connection, "KEPT")
 }

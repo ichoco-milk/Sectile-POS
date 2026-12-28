@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"io/fs"
 	"log/slog"
-	"os"
 	"path/filepath"
 
 	"pos/internal/secrets"
@@ -50,34 +49,24 @@ func (i Identity) Signer() crypto.Signer { return i.key }
 // If there is an error the identity works too, but only until the app is closed.
 func LoadIdentity(dir string) (Identity, error) {
 	path := filepath.Join(dir, "device.key")
-	protected, err := os.ReadFile(path)
-	if err == nil {
-		seed, problem := secrets.Unprotect(protected)
-		if problem == nil && len(seed) == ed25519.SeedSize {
-			return newIdentity(seed), nil
-		}
-		slog.Warn("the key of this PC cannot be read, so it gets another one", "error", problem)
-		err = os.Rename(path, path+".old")
+	kept, err := secrets.ReadFile(path)
+	if err == nil && len(kept) == ed25519.SeedSize {
+		return newIdentity(kept), nil
 	}
-	if errors.Is(err, fs.ErrNotExist) {
+	if err == nil || errors.Is(err, secrets.ErrNotOurs) {
+		slog.Warn("the key of this PC cannot be read, so it gets another one", "error", err)
+		err = secrets.SetAside(path)
+	} else if errors.Is(err, fs.ErrNotExist) {
 		err = nil
 	}
 
 	seed := make([]byte, ed25519.SeedSize)
 	rand.Read(seed)
 	if err == nil {
-		err = saveKey(path, seed)
+		err = secrets.WriteFile(path, seed)
 	}
 	if err != nil {
 		err = fmt.Errorf("keep the key of this PC in %s: %w", path, err)
 	}
 	return newIdentity(seed), err
-}
-
-func saveKey(path string, seed []byte) error {
-	protected, err := secrets.Protect(seed)
-	if err != nil {
-		return err
-	}
-	return os.WriteFile(path, protected, 0o600)
 }

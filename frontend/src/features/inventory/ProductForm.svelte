@@ -49,6 +49,8 @@
 
   const t = $derived(i18n.t.inventory)
   const formId = $props.id()
+  /** The one that a new product gets. If the answer to saving does not arrive, saving again does not make another one. */
+  const newId = crypto.randomUUID()
 
   // The fields start from the product, and are the user's from then on.
   const initial = untrack(() => product)
@@ -126,6 +128,7 @@
     // A product from before there were prices has none, although the form offers one.
     const hasPrice = Boolean(initial?.formula)
     return {
+      id: product || pending ? undefined : newId,
       revision: initial?.revision ?? '',
       name: name === initial?.name ? null : name,
       barcode: barcode === initial?.barcode ? null : barcode,

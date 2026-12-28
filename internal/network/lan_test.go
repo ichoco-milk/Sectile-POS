@@ -230,7 +230,7 @@ func (pc *testPC) createProduct(name string, image []byte) string {
 		pc.check(err)
 		saved = &read
 	}
-	id, err := products.Create(pc.t.Context(), pc.db(), details, saved)
+	id, err := products.Create(pc.t.Context(), pc.db(), "", details, saved)
 	pc.check(err)
 	return id
 }

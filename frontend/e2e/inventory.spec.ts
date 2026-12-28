@@ -341,6 +341,8 @@ test('counts the units with operations', async ({ page, request }) => {
   }
   expect(await saved()).toBe(5)
 
+  // At the pace of a person: Enter does nothing while the one before is still being checked.
+  await page.waitForTimeout(150)
   await write('+3')
   await page.keyboard.press('Enter')
   await expect(page.getByRole('listitem')).toHaveCount(1)
@@ -457,4 +459,27 @@ test('a card tells how many there are, what was found and whether it loses money
   await page.getByRole('searchbox').fill('nandu LAPI')
   await expect(page.getByRole('listitem')).toHaveCount(1)
   await expect(page.locator('mark')).toHaveText(['Lápi', 'lapi', 'ÑANDÚ'])
+})
+
+test('a lost answer does not add the product twice', async ({ page, request }) => {
+  await page.goto('/#/inventory/product')
+  await field(page, 'Código de barras').fill('7790001000019')
+  await field(page, 'Nombre').fill('Cuaderno')
+  await field(page, 'Costo de compra').fill('1000')
+  await field(page, 'Cantidad').fill('5')
+  await page.route('/api/products', async (route) => {
+    await route.fetch()
+    await route.abort()
+  }, { times: 1 })
+  const save = page.getByRole('button', { name: 'Guardar' })
+  await save.click()
+  await expect(page.getByRole('alert')).toContainText('Sin respuesta del sistema')
+
+  // What the user corrects meanwhile counts too.
+  await field(page, 'Nombre').fill('Cuaderno rayado')
+  await save.click()
+  await expect(page.getByText('Agregaste Cuaderno rayado.')).toBeVisible()
+  const { products } = await (await request.get('/api/products')).json()
+  expect(products).toHaveLength(1)
+  expect(products[0]).toMatchObject({ name: 'Cuaderno rayado', quantity: 5 })
 })

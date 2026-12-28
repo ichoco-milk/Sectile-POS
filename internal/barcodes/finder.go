@@ -12,6 +12,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"pos/internal/background"
 )
 
 const (
@@ -160,7 +162,11 @@ func (f *Finder) ask(ctx context.Context, sites []site, barcode string) []chan a
 		// With room for the answer, so that it can be left unread.
 		answers[i] = make(chan answer, 1)
 		go func() {
-			found, err := site.find(ctx, f.client, barcode)
+			var found finding
+			err := background.Contain(f.logger, "ask "+site.name, func() (err error) {
+				found, err = site.find(ctx, f.client, barcode)
+				return err
+			})
 			f.removePending(barcode, site.name)
 			answers[i] <- answer{site.name, found, err}
 		}()

@@ -188,7 +188,19 @@ export const ErrorCodeCodeWrong = "code_wrong";
 export const ErrorCodeCopyNewer = "copy_newer";
 export const ErrorCodeCopyUnusable = "copy_unusable";
 export const ErrorCodeCustomerUnidentified = "customer_unidentified";
+/**
+ * ErrorCodeDatabaseBusy is for while a repair or a copy takes the place of the data.
+ */
+export const ErrorCodeDatabaseBusy = "database_busy";
 export const ErrorCodeDatabaseDamaged = "database_damaged";
+/**
+ * ErrorCodeDatabaseMissing is for when there was one, and its file is gone.
+ */
+export const ErrorCodeDatabaseMissing = "database_missing";
+/**
+ * ErrorCodeDatabaseNewer is for when a newer version of the app made it.
+ */
+export const ErrorCodeDatabaseNewer = "database_newer";
 export const ErrorCodeDatabaseUnavailable = "database_unavailable";
 export const ErrorCodeDeviceBlocked = "device_blocked";
 export const ErrorCodeDeviceBusy = "device_busy";
@@ -235,7 +247,7 @@ export const ErrorCodeUpdateRefused = "update_refused";
 export const ErrorCodeVariableCycle = "variable_cycle";
 export const ErrorCodeVATUnknown = "vat_unknown";
 export const ErrorCodeVersionsDiffer = "versions_differ";
-export type ErrorCode = typeof ErrorCodeAddressInvalid | typeof ErrorCodeAlreadySettled | typeof ErrorCodeArcaCertificate | typeof ErrorCodeArcaClock | typeof ErrorCodeArcaLoggedIn | typeof ErrorCodeArcaNotLinked | typeof ErrorCodeArcaOffline | typeof ErrorCodeArcaRefused | typeof ErrorCodeArcaUnavailable | typeof ErrorCodeBarcodeTaken | typeof ErrorCodeCertificateInvalid | typeof ErrorCodeCertificateOther | typeof ErrorCodeCodeExpired | typeof ErrorCodeCodeIsHere | typeof ErrorCodeCodeWrong | typeof ErrorCodeCopyNewer | typeof ErrorCodeCopyUnusable | typeof ErrorCodeCustomerUnidentified | typeof ErrorCodeDatabaseDamaged | typeof ErrorCodeDatabaseUnavailable | typeof ErrorCodeDeviceBlocked | typeof ErrorCodeDeviceBusy | typeof ErrorCodeDeviceLocked | typeof ErrorCodeDeviceNotCopied | typeof ErrorCodeDeviceNotFound | typeof ErrorCodeDeviceNotReady | typeof ErrorCodeDiskFull | typeof ErrorCodeExcelGone | typeof ErrorCodeExcelInvalid | typeof ErrorCodeExcelOld | typeof ErrorCodeExcelPartsDiffer | typeof ErrorCodeExcelTooLarge | typeof ErrorCodeFolderNotFound | typeof ErrorCodeFolderNotWritable | typeof ErrorCodeImportChanged | typeof ErrorCodeInternal | typeof ErrorCodeInternetUnavailable | typeof ErrorCodeInvalidRequest | typeof ErrorCodeInvoiceEmpty | typeof ErrorCodeInvoiceNotReady | typeof ErrorCodeInvoiceSent | typeof ErrorCodeLimitReached | typeof ErrorCodeLogsUnavailable | typeof ErrorCodeMercadoPagoUnavailable | typeof ErrorCodeMercadoPagoToken | typeof ErrorCodeMercadoPagoOffline | typeof ErrorCodeMercadoPagoNotConnected | typeof ErrorCodeNameTaken | typeof ErrorCodeNotFound | typeof ErrorCodeOtherNetwork | typeof ErrorCodePointTaken | typeof ErrorCodeSaleCancelled | typeof ErrorCodeSaleExists | typeof ErrorCodeTransferUsed | typeof ErrorCodeUpdateFailed | typeof ErrorCodeUpdateRefused | typeof ErrorCodeVariableCycle | typeof ErrorCodeVATUnknown | typeof ErrorCodeVersionsDiffer;
+export type ErrorCode = typeof ErrorCodeAddressInvalid | typeof ErrorCodeAlreadySettled | typeof ErrorCodeArcaCertificate | typeof ErrorCodeArcaClock | typeof ErrorCodeArcaLoggedIn | typeof ErrorCodeArcaNotLinked | typeof ErrorCodeArcaOffline | typeof ErrorCodeArcaRefused | typeof ErrorCodeArcaUnavailable | typeof ErrorCodeBarcodeTaken | typeof ErrorCodeCertificateInvalid | typeof ErrorCodeCertificateOther | typeof ErrorCodeCodeExpired | typeof ErrorCodeCodeIsHere | typeof ErrorCodeCodeWrong | typeof ErrorCodeCopyNewer | typeof ErrorCodeCopyUnusable | typeof ErrorCodeCustomerUnidentified | typeof ErrorCodeDatabaseBusy | typeof ErrorCodeDatabaseDamaged | typeof ErrorCodeDatabaseMissing | typeof ErrorCodeDatabaseNewer | typeof ErrorCodeDatabaseUnavailable | typeof ErrorCodeDeviceBlocked | typeof ErrorCodeDeviceBusy | typeof ErrorCodeDeviceLocked | typeof ErrorCodeDeviceNotCopied | typeof ErrorCodeDeviceNotFound | typeof ErrorCodeDeviceNotReady | typeof ErrorCodeDiskFull | typeof ErrorCodeExcelGone | typeof ErrorCodeExcelInvalid | typeof ErrorCodeExcelOld | typeof ErrorCodeExcelPartsDiffer | typeof ErrorCodeExcelTooLarge | typeof ErrorCodeFolderNotFound | typeof ErrorCodeFolderNotWritable | typeof ErrorCodeImportChanged | typeof ErrorCodeInternal | typeof ErrorCodeInternetUnavailable | typeof ErrorCodeInvalidRequest | typeof ErrorCodeInvoiceEmpty | typeof ErrorCodeInvoiceNotReady | typeof ErrorCodeInvoiceSent | typeof ErrorCodeLimitReached | typeof ErrorCodeLogsUnavailable | typeof ErrorCodeMercadoPagoUnavailable | typeof ErrorCodeMercadoPagoToken | typeof ErrorCodeMercadoPagoOffline | typeof ErrorCodeMercadoPagoNotConnected | typeof ErrorCodeNameTaken | typeof ErrorCodeNotFound | typeof ErrorCodeOtherNetwork | typeof ErrorCodePointTaken | typeof ErrorCodeSaleCancelled | typeof ErrorCodeSaleExists | typeof ErrorCodeTransferUsed | typeof ErrorCodeUpdateFailed | typeof ErrorCodeUpdateRefused | typeof ErrorCodeVariableCycle | typeof ErrorCodeVATUnknown | typeof ErrorCodeVersionsDiffer;
 /**
  * ErrorResponse is the body of every response that is not a success.
  */
@@ -1389,6 +1401,11 @@ export interface SeparationInput {
  * price.
  */
 export interface ProductInput {
+  /**
+   * ID is the one that a new product gets. Each form has its own, so that saving again after an answer that did not arrive does
+   * not make another product.
+   */
+  id?: string;
   /**
    * Revision is that of the product when the user began. It is empty for a new one.
    */

@@ -2,6 +2,7 @@ package replication
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"reflect"
@@ -30,7 +31,7 @@ func TestAnotherPCMakesTheSameFromTheEvents(t *testing.T) {
 	markup := a.createVariable("LAPICES", "30%")
 	a.createVariable("LISTA", "LAPICES + 5")
 	a.check(variables.Update(ctx, a.DB, markup, "", variables.Details{Name: new("GRAFITO")}))
-	pencil, err := products.Create(ctx, a.DB, products.Details{
+	pencil, err := products.Create(ctx, a.DB, "", products.Details{
 		Name: new("Lápiz"), Barcode: new("7790040147720"), Price: &products.Price{CostCents: new(int64(100)), Formula: "LISTA + IVA"},
 	}, image)
 	a.check(err)
@@ -697,5 +698,39 @@ func TestTwoPCsCanAddTheSamePendingProduct(t *testing.T) {
 	}
 	if list, _, err := products.ListConflicts(t.Context(), a.DB, 9); err != nil || len(list) != 1 {
 		t.Errorf("got %d conflicts, %v; want that of the name", len(list), err)
+	}
+}
+
+// An event stays in the database, so if the app closed because of it, it would close each time that it is opened.
+func TestAMistakeWithAnEventIsKeptApart(t *testing.T) {
+	const eventType = "mistake"
+	known := appliers
+	t.Cleanup(func() { appliers = known })
+	appliers = append(slices.Clone(known), events.Applier{
+		Type:  eventType,
+		Check: func(events.Event) error { return nil },
+		Apply: func(ctx context.Context, queries *store.Queries, _ events.Event) error {
+			if err := queries.SaveImage(ctx, store.SaveImageParams{Hash: "half", MediaType: "image/png", Content: []byte{1}}); err != nil {
+				return err
+			}
+			panic("a mistake")
+		},
+	})
+	p := newPC(t, "a")
+	p.check(p.receive(Batch{Runs: []Run{{ID: "other", DeviceID: "c", StartedAt: 1}}, Events: []events.Event{
+		{Version: events.Version{RunID: "other", Number: 1}, Type: eventType, OccurredAt: 1, Data: `{}`},
+		{
+			Version: events.Version{RunID: "other", Number: 2}, Type: products.ChangeType, OccurredAt: 1,
+			Data: `{"id":"x","createdAt":1,"changes":{"name":{"value":"Goma","replaces":[]}}}`,
+		},
+	}}))
+	if got := p.rows("SELECT number FROM unapplied_events"); !slices.Equal(got, []string{"1"}) {
+		t.Errorf("got %q in unapplied_events", got)
+	}
+	if got := p.rows("SELECT count(*) FROM images"); got[0] != "0" {
+		t.Errorf("a half of it stayed: %s images", got[0])
+	}
+	if got := p.product("x").Name; got != "Goma" {
+		t.Errorf("the next one was not applied: got %q", got)
 	}
 }

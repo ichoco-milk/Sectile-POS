@@ -1,0 +1,246 @@
+{
+ "deviceId": "SCjt1dJto8GO6LKXcoqwfkK3y_rEOvnaGzTQ7816jkM",
+ "records": {
+  "invoice e9302946-0a95-47cb-a662-729ac6035856": {
+   "cae": "70000000000001",
+   "caeDue": "2027-01-07",
+   "day": "2026-12-28",
+   "issuer": "20123456786",
+   "items": 1,
+   "number": 1,
+   "point": 5,
+   "sale": "1b796114-47ef-48d6-abbf-608a3dffc5f6",
+   "status": "authorized",
+   "total": 100,
+   "type": 11
+  },
+  "network": {
+   "id": "f3ec7e18-7466-4ed8-8e3a-aa3deea2a90d"
+  },
+  "product 08dfed87-b818-49df-a15c-9ff7c17cdd49": {
+   "barcode": "",
+   "cost": 168300,
+   "formula": "30% + IVA",
+   "image": "",
+   "name": "Detergente Río Azul 500 ml",
+   "price": 264736,
+   "profit": 50490,
+   "units": 24
+  },
+  "product 10d7f000-0170-449e-b1dd-de63c60ed867": {
+   "barcode": "",
+   "cost": null,
+   "formula": "1",
+   "image": "",
+   "name": "Regla",
+   "price": 100,
+   "profit": null,
+   "units": 100
+  },
+  "product 1fc04bdd-a69b-4eb3-a5cf-df464102b26c": {
+   "barcode": "",
+   "cost": null,
+   "formula": "1",
+   "image": "4e91000352bbe8ab905abf5885c7faf24de72a2b7922c16d85e7f595cbfdd066",
+   "name": "Goma",
+   "price": 100,
+   "profit": null,
+   "units": 97
+  },
+  "product 3069e675-5986-4461-a338-d847fda12f71": {
+   "barcode": "",
+   "cost": null,
+   "formula": "1",
+   "image": "",
+   "name": "Regla",
+   "price": 100,
+   "profit": null,
+   "units": 100
+  },
+  "product 7af86f79-d07d-4b79-b13f-6096be0a0bfd": {
+   "barcode": "A-1",
+   "cost": null,
+   "formula": "1",
+   "image": "",
+   "name": "Lápiz",
+   "price": 100,
+   "profit": null,
+   "units": 100
+  },
+  "product c55bd94a-e78f-4f15-9132-51018b9a5448": {
+   "barcode": "7790001000019",
+   "cost": 123450,
+   "formula": "CUADERNOS",
+   "image": "f1894bf7b4e2148161cdd8bf198c1e94e77842a4833b6a400b2810fbc5de80a5",
+   "name": "Cuaderno",
+   "price": 190977,
+   "profit": 49380,
+   "units": 7
+  },
+  "product d2b49906-2bfd-4d42-b9be-f66c95da343d": {
+   "barcode": "",
+   "cost": 24000,
+   "formula": "30% + IVA",
+   "image": "",
+   "name": "Goma de borrar Del Valle chica",
+   "price": 37752,
+   "profit": 7200,
+   "units": 25
+  },
+  "sale 028cdd20-6ea5-43c2-98da-67b7df8172f8": {
+   "isCancelled": false,
+   "items": [
+    [
+     "c55bd94a-e78f-4f15-9132-51018b9a5448",
+     "Cuaderno",
+     3,
+     190000
+    ],
+    [
+     "1fc04bdd-a69b-4eb3-a5cf-df464102b26c",
+     "Goma",
+     1,
+     100
+    ]
+   ],
+   "payments": [
+    [
+     "transfer",
+     70100,
+     null,
+     "1234567890"
+    ],
+    [
+     "cash",
+     500000,
+     600000,
+     null
+    ]
+   ],
+   "soldAt": 1798496114520,
+   "ticket": "A-0005"
+  },
+  "sale 1b796114-47ef-48d6-abbf-608a3dffc5f6": {
+   "isCancelled": false,
+   "items": [
+    [
+     "1fc04bdd-a69b-4eb3-a5cf-df464102b26c",
+     "x",
+     1,
+     100
+    ]
+   ],
+   "payments": [
+    [
+     "transfer",
+     100,
+     null,
+     null
+    ]
+   ],
+   "soldAt": 1798496114322,
+   "ticket": "A-0002"
+  },
+  "sale 35128c4a-a6d1-44fc-8b37-bd73c846bee3": {
+   "isCancelled": false,
+   "items": [
+    [
+     "08dfed87-b818-49df-a15c-9ff7c17cdd49",
+     "x",
+     1,
+     100
+    ]
+   ],
+   "payments": [
+    [
+     "transfer",
+     100,
+     null,
+     null
+    ]
+   ],
+   "soldAt": 1798496114492,
+   "ticket": "A-0003"
+  },
+  "sale 7469baed-1089-48af-9b49-2b902ff4579a": {
+   "isCancelled": true,
+   "items": [
+    [
+     "1fc04bdd-a69b-4eb3-a5cf-df464102b26c",
+     "x",
+     1,
+     100
+    ],
+    [
+     "7af86f79-d07d-4b79-b13f-6096be0a0bfd",
+     "x",
+     1,
+     100
+    ]
+   ],
+   "payments": [
+    [
+     "transfer",
+     200,
+     null,
+     null
+    ]
+   ],
+   "soldAt": 1798496114316,
+   "ticket": "A-0001"
+  },
+  "sale aa098b2c-ca53-46be-8935-1d29a8e56c7b": {
+   "isCancelled": false,
+   "items": [
+    [
+     "08dfed87-b818-49df-a15c-9ff7c17cdd49",
+     "x",
+     1,
+     100
+    ],
+    [
+     "1fc04bdd-a69b-4eb3-a5cf-df464102b26c",
+     "x",
+     1,
+     100
+    ]
+   ],
+   "payments": [
+    [
+     "transfer",
+     200,
+     null,
+     null
+    ]
+   ],
+   "soldAt": 1798496114494,
+   "ticket": "A-0004"
+  },
+  "settings of invoices": {
+   "address": "Mitre 1",
+   "cuit": "20123456786",
+   "identifyFrom": 500000,
+   "name": "Kiosco",
+   "vat": 1050
+  },
+  "settings of payments": {
+   "alias": "kiosco.mitre.mp",
+   "cashStep": 5000
+  },
+  "variable 0726e330-ee72-4304-9ea4-9ac68ac6d7f8": {
+   "formula": "40% + IMPUESTO",
+   "isTax": false,
+   "name": "CUADERNOS"
+  },
+  "variable 22658498-38f9-4260-bb32-3b900a37b75c": {
+   "formula": "21%",
+   "isTax": true,
+   "name": "IVA"
+  },
+  "variable 30b73023-79c9-4c63-861e-c4df6b1d4d87": {
+   "formula": "10,5%",
+   "isTax": true,
+   "name": "IMPUESTO"
+  }
+ }
+}

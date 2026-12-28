@@ -13,6 +13,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"reflect"
 	"strconv"
 	"strings"
 	"time"
@@ -57,12 +58,15 @@ type Applier struct {
 	Apply func(ctx context.Context, queries *store.Queries, event Event) error
 	// Check returns an error if an event has something that this version of the app does not know, which Apply ignores.
 	Check func(event Event) error
+	// Data is the type of their data, which other PCs and later versions have to understand.
+	Data reflect.Type
 }
 
 // NewApplier returns that of a type whose data are a T.
 func NewApplier[T any](eventType string, apply func(context.Context, *store.Queries, Event, T) error) Applier {
 	return Applier{
 		Type: eventType,
+		Data: reflect.TypeFor[T](),
 		Apply: func(ctx context.Context, queries *store.Queries, event Event) error {
 			var data T
 			if err := event.Decode(&data); err != nil {

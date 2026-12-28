@@ -17,6 +17,7 @@ import (
 	"sync"
 	"time"
 
+	"pos/internal/background"
 	"pos/internal/database"
 	"pos/internal/devices"
 	"pos/internal/events"
@@ -233,7 +234,18 @@ func (n *Node) run(ctx context.Context) {
 	ticker := time.NewTicker(n.timing.tick)
 	defer ticker.Stop()
 	for {
-		n.tick(ctx)
+		err := background.Contain(n.logger, "look after the network", func() error {
+			n.tick(ctx)
+			return nil
+		})
+		if err != nil {
+			// It would only fail again at once.
+			select {
+			case <-n.leaving:
+				return
+			case <-time.After(n.timing.maxRetry):
+			}
+		}
 		select {
 		case <-n.leaving:
 			return
@@ -267,7 +279,15 @@ func (n *Node) tick(ctx context.Context) {
 		return
 	}
 
+	if n.callMissing(ctx) {
+		n.ask(n.around())
+	}
+}
+
+// callMissing connects with the PCs that are not here, and tells whether it is time to ask where they are.
+func (n *Node) callMissing(ctx context.Context) (isTime bool) {
 	n.mu.Lock()
+	defer n.mu.Unlock()
 	now := time.Now()
 	// A PC that lost its events, because its database was damaged, does not know who else is in its network.
 	isMissing := n.view.membership != nil && len(n.links) == 0
@@ -289,14 +309,11 @@ func (n *Node) tick(ctx context.Context) {
 	case isMissing:
 		wait = n.timing.search
 	}
-	isTime := wait > 0 && !now.Before(n.nextQuestion)
+	isTime = wait > 0 && !now.Before(n.nextQuestion)
 	if isTime {
 		n.nextQuestion = now.Add(wait)
 	}
-	n.mu.Unlock()
-	if isTime {
-		n.ask(n.around())
-	}
+	return isTime
 }
 
 // look reads what changed in the database, also because of what this PC did.
@@ -548,7 +565,8 @@ func (n *Node) answer(ctx context.Context, listener net.Listener) {
 		n.group.Go(func() {
 			defer func() { <-free }()
 			defer conn.Close()
-			if err := n.serve(ctx, tls.Server(conn, n.tls)); err != nil && ctx.Err() == nil {
+			err := background.Contain(n.logger, "attend a PC", func() error { return n.serve(ctx, tls.Server(conn, n.tls)) })
+			if err != nil && ctx.Err() == nil {
 				n.logger.Info("connection ended", "from", conn.RemoteAddr(), "reason", err)
 			}
 		})
@@ -580,11 +598,14 @@ func (n *Node) serve(ctx context.Context, conn *tls.Conn) error {
 // call connects with a PC of the network, and talks until one of the two leaves.
 func (n *Node) call(ctx context.Context, id string, address netip.AddrPort) {
 	start := time.Now()
-	conn, err := n.connect(ctx, address, id, forSync)
-	if err == nil {
-		err = n.talk(ctx, conn, id, true)
-		conn.Close()
-	}
+	err := background.Contain(n.logger, "talk with a PC", func() error {
+		conn, err := n.connect(ctx, address, id, forSync)
+		if err != nil {
+			return err
+		}
+		defer conn.Close()
+		return n.talk(ctx, conn, id, true)
+	})
 	n.mu.Lock()
 	defer n.mu.Unlock()
 	link := n.links[id]

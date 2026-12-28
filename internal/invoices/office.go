@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"pos/internal/arca"
+	"pos/internal/background"
 	"pos/internal/database"
 	"pos/internal/events"
 	"pos/internal/sales"
@@ -70,7 +71,8 @@ func (o *Office) Start() (stop func()) {
 		var failures int
 		for {
 			wait := interval
-			if err := o.sendAll(ctx); err != nil && ctx.Err() == nil {
+			err := background.Contain(o.logger, "send invoices", func() error { return o.sendAll(ctx) })
+			if err != nil && ctx.Err() == nil {
 				wait = min(firstRetry<<min(failures, 10), lastRetry)
 				failures++
 				o.logger.Warn("invoices not sent", "error", err, "retry_in", wait)
@@ -129,14 +131,15 @@ func (o *Office) sendAll(ctx context.Context) error {
 			continue
 		}
 		if !failed[row.IsTest] {
-			err = o.send(ctx, row, request)
+			err = background.Contain(o.logger, "send an invoice", func() error { return o.send(ctx, row, request) })
 		}
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
 		if err != nil {
 			failures = append(failures, fmt.Errorf("invoice %s: %w", id, err))
-			failed[row.IsTest] = arca.ReasonOf(err) != arca.ReasonRefused
+			// Neither of these is about the others.
+			failed[row.IsTest] = arca.ReasonOf(err) != arca.ReasonRefused && !errors.Is(err, background.ErrPanicked)
 		}
 	}
 	o.setProblem(errors.Join(failures...))

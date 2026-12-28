@@ -25,6 +25,8 @@ type Unfinished = {
   id: string
   startedAt: string
   items: CartItem[]
+  /** Whether something that it had could not be read, such as because another version of the app wrote it. */
+  isIncomplete?: boolean
 }
 
 /** The sale that is being made. It stays if the user goes to another screen, and if the app closes. */
@@ -49,6 +51,11 @@ class Cart {
 
   get items() {
     return this.#sale.items
+  }
+
+  /** Whether it had something more, which the user has to add again. */
+  get isIncomplete() {
+    return this.#sale.isIncomplete ?? false
   }
 
   /** The position of the item that the keys change. */
@@ -129,8 +136,10 @@ class Cart {
   }
 
   #save(items: CartItem[]) {
-    if (this.items.length === 0) this.#sale = { id: crypto.randomUUID(), startedAt: new Date().toISOString(), items }
-    else this.#sale = { ...this.#sale, items }
+    if (this.items.length === 0) {
+      const isIncomplete = this.isIncomplete && items.length > 0
+      this.#sale = { id: crypto.randomUUID(), startedAt: new Date().toISOString(), items, isIncomplete }
+    } else this.#sale = { ...this.#sale, items, isIncomplete: this.isIncomplete && items.length > 0 }
     if (items.length === 0) this.isFromBefore = false
     localStorage.setItem(STORAGE_KEY, JSON.stringify(this.#sale))
   }
@@ -145,29 +154,49 @@ function update(before: CartItem, { name, priceCents }: Product): CartItem {
   return { ...item, name, priceCents, previousCents: first === priceCents ? undefined : first }
 }
 
-/** Reads the sale that was not finished. What it cannot read, as that of another version, is lost. */
+/**
+ * Reads the sale that was not finished, which another version of the app may have written. What it does not understand of an
+ * item does not lose the others, and the sale says that it is incomplete: charging less without knowing would be worse.
+ */
 function read(): Unfinished {
+  const text = localStorage.getItem(STORAGE_KEY)
   const nothing = { id: '', startedAt: '', items: [] }
+  if (text === null) return nothing
+  let saved: Loose<Unfinished> | null
   try {
-    const saved: unknown = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null')
-    return isUnfinished(saved) ? saved : nothing
+    saved = JSON.parse(text)
   } catch {
-    return nothing
+    return { ...nothing, isIncomplete: true }
+  }
+  if (!Array.isArray(saved?.items)) return { ...nothing, isIncomplete: true }
+  const items = saved.items.map(readItem)
+  const known = items.filter((item) => item !== undefined)
+  return {
+    id: typeof saved.id === 'string' && saved.id ? saved.id : crypto.randomUUID(),
+    startedAt: Number.isNaN(Date.parse(String(saved.startedAt))) ? new Date().toISOString() : String(saved.startedAt),
+    items: known,
+    isIncomplete: saved.isIncomplete === true || known.length < items.length,
   }
 }
 
-function isUnfinished(value: unknown): value is Unfinished {
-  if (typeof value !== 'object' || value === null) return false
-  const { id, startedAt, items } = value as Partial<Unfinished>
-  return typeof id === 'string' && !Number.isNaN(Date.parse(startedAt ?? '')) && Array.isArray(items) && items.every(isCartItem)
+type Loose<T> = { [Key in keyof T]?: unknown }
+
+/** Returns nothing if it does not say what to charge. What is less important has a value for when it is not there. */
+function readItem(value: Loose<CartItem> | null): CartItem | undefined {
+  const { productId, name, quantity, priceCents, isPriceAsked, previousCents, unlisted } = value ?? {}
+  if (typeof productId !== 'string' || typeof name !== 'string' || !isCount(quantity) || quantity < 1 || !isCount(priceCents)) return
+  const barcode = (unlisted as Loose<{ barcode: string }> | null | undefined)?.barcode
+  return {
+    productId,
+    name,
+    quantity,
+    priceCents,
+    isPriceAsked: isPriceAsked === true,
+    previousCents: isCount(previousCents) ? previousCents : undefined,
+    unlisted: unlisted ? { barcode: typeof barcode === 'string' ? barcode : '' } : undefined,
+  }
 }
 
-const isCartItem = (item: Partial<CartItem> | null) =>
-  typeof item?.productId === 'string' &&
-  typeof item.name === 'string' &&
-  Number.isSafeInteger(item.quantity) &&
-  Number.isSafeInteger(item.priceCents) &&
-  typeof item.isPriceAsked === 'boolean' &&
-  (item.unlisted === undefined || typeof item.unlisted?.barcode === 'string')
+const isCount = (value: unknown): value is number => Number.isSafeInteger(value)
 
 export const cart = new Cart()

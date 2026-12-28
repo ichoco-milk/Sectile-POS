@@ -107,6 +107,21 @@ func TestIdentityIsKept(t *testing.T) {
 		t.Errorf("the key that could not be read is %q, %v", old, err)
 	}
 
+	// One that cannot be read for now is not replaced: this PC would no longer be that of its network.
+	hidden := path + ".hidden"
+	if err := errors.Join(os.Rename(path, hidden), os.Mkdir(path, 0o700)); err != nil {
+		t.Fatal(err)
+	}
+	if identity, err := LoadIdentity(dir); err == nil || identity.ID == replaced.ID {
+		t.Errorf("got %q, %v; want another identity and an error", identity.ID, err)
+	}
+	if err := errors.Join(os.Remove(path), os.Rename(hidden, path)); err != nil {
+		t.Fatal(err)
+	}
+	if again := load(dir); again.ID != replaced.ID {
+		t.Error("the PC lost its identity")
+	}
+
 	// The app works all the same if it cannot be kept.
 	if identity, err := LoadIdentity(filepath.Join(dir, "missing")); err == nil || identity.ID == "" {
 		t.Errorf("got %q, %v; want an identity and an error", identity.ID, err)

@@ -11,6 +11,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/google/uuid"
+
 	"pos/internal/database"
 	"pos/internal/formula"
 	"pos/internal/store"
@@ -31,7 +33,7 @@ func openDatabase(t *testing.T) *sql.DB {
 
 func create(t *testing.T, db *sql.DB, details Details, image *Image) string {
 	t.Helper()
-	id, err := Create(t.Context(), db, details, image)
+	id, err := Create(t.Context(), db, "", details, image)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -143,7 +145,7 @@ func TestCreateRejectsInvalidDetails(t *testing.T) {
 		"negative cost":     {Name: new("Lápiz"), Price: &Price{CostCents: new(int64(-1)), Formula: "1"}},
 		"huge cost":         {Name: new("Lápiz"), Price: &Price{CostCents: new(int64(formula.MaxCents + 1)), Formula: "1"}},
 	} {
-		if _, err := Create(t.Context(), db, details, nil); !errors.Is(err, ErrInvalid) {
+		if _, err := Create(t.Context(), db, "", details, nil); !errors.Is(err, ErrInvalid) {
 			t.Errorf("%s: err = %v, want ErrInvalid", name, err)
 		}
 	}
@@ -152,7 +154,7 @@ func TestCreateRejectsInvalidDetails(t *testing.T) {
 		"30%":          formula.ErrorNeedsCost,
 		"10 + LAPISES": formula.ErrorUnknownVariable,
 	} {
-		_, err := Create(t.Context(), db, Details{Name: new("Lápiz"), Price: &Price{Formula: text}}, nil)
+		_, err := Create(t.Context(), db, "", Details{Name: new("Lápiz"), Price: &Price{Formula: text}}, nil)
 		var failure *formula.Error
 		if !errors.As(err, &failure) || failure.Code != want {
 			t.Errorf("%q: err = %v, want %s", text, err, want)
@@ -418,7 +420,7 @@ func TestBarcodes(t *testing.T) {
 		}
 	}
 
-	if _, err := Create(t.Context(), db, details, nil); !errors.Is(err, ErrBarcodeTaken) {
+	if _, err := Create(t.Context(), db, "", details, nil); !errors.Is(err, ErrBarcodeTaken) {
 		t.Errorf("create with a taken barcode: err = %v", err)
 	}
 	if err := Update(t.Context(), db, eraser, "", details, nil); !errors.Is(err, ErrBarcodeTaken) {
@@ -437,7 +439,7 @@ func TestBarcodes(t *testing.T) {
 	}
 
 	details.Barcode = new(strings.Repeat("1", MaxBarcodeChars+1))
-	if _, err := Create(t.Context(), db, details, nil); !errors.Is(err, ErrInvalid) {
+	if _, err := Create(t.Context(), db, "", details, nil); !errors.Is(err, ErrInvalid) {
 		t.Errorf("long barcode: err = %v, want ErrInvalid", err)
 	}
 }
@@ -534,5 +536,43 @@ func TestSnapshot(t *testing.T) {
 	}
 	if _, err := take("other"); !errors.Is(err, ErrNotFound) {
 		t.Errorf("got %v, want ErrNotFound", err)
+	}
+}
+
+func TestCreatingAgainWithTheSameIDDoesNotMakeAnotherOne(t *testing.T) {
+	db := openDatabase(t)
+	id := uuid.NewString()
+	details := Details{Name: new("Goma"), Barcode: new("A-1"), Price: &Price{Formula: "100"}, Quantity: &QuantityChange{QuantityMove, 5}}
+	save := func() {
+		t.Helper()
+		if got, err := Create(t.Context(), db, id, details, nil); err != nil || got != id {
+			t.Fatalf("got %q, %v", got, err)
+		}
+	}
+	countEvents := func() (count int) {
+		t.Helper()
+		if err := db.QueryRow("SELECT count(*) FROM events").Scan(&count); err != nil {
+			t.Fatal(err)
+		}
+		return count
+	}
+	save()
+	before := countEvents()
+	save()
+	if after := countEvents(); after != before {
+		t.Errorf("saving the same recorded %d events", after-before)
+	}
+	// The user may have corrected it before saving again.
+	details.Name = new("Goma de borrar")
+	save()
+	page, err := List(t.Context(), db, "", 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(page.Products) != 1 || page.Products[0].Name != "Goma de borrar" || page.Products[0].Quantity != 5 {
+		t.Errorf("got %+v", page.Products)
+	}
+	if _, err := Create(t.Context(), db, "x", details, nil); !errors.Is(err, ErrInvalid) {
+		t.Errorf("got %v for an ID that is not one", err)
 	}
 }

@@ -28,7 +28,7 @@ func newShop(t *testing.T) shop {
 // add returns the ID of a product that costs $ 1000 and has 10 units.
 func (s shop) add(name, barcode, price string) string {
 	s.Helper()
-	id, err := products.Create(s.Context(), s.db, products.Details{
+	id, err := products.Create(s.Context(), s.db, "", products.Details{
 		Name: &name, Barcode: &barcode, Price: &products.Price{CostCents: new(int64(100_000)), Formula: price},
 		Quantity: &products.QuantityChange{Kind: products.QuantityCount, Amount: 10},
 	}, nil)

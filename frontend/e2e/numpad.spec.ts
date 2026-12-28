@@ -176,8 +176,13 @@ test('adds many products in a row', async ({ page, request }) => {
   ])
 })
 
-test('0 opens what the home screen warns about', async ({ page, request }) => {
-  await createProduct(request, 'Yerba')
+test('0 opens what the home screen warns about', async ({ page }) => {
+  // Another test may have chosen a folder for the copies.
+  await page.route('/api/backup', (route) =>
+    route.fulfill({
+      json: { folder: '', lastAt: null, pendingChanges: 1, isRunning: false, error: null, isSameDisk: false, isDamaged: false },
+    }),
+  )
   await page.goto('/')
   await expect(page.getByText('Tus datos no tienen copia de seguridad')).toBeVisible()
   await numpad(page, '0')

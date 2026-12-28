@@ -20,16 +20,36 @@ import (
 	"pos/internal/variables"
 )
 
-// Create adds a product, with an image unless it is nil, and returns its ID.
-func Create(ctx context.Context, db *sql.DB, details Details, image *Image) (string, error) {
-	var id string
+// Create adds a product, with an image unless it is nil, and returns its ID. It is the one given, or a new one if that is empty.
+//
+// If there is already one with that ID, the user is saving again because they did not hear that it was saved. It is left with
+// these details, which they may have corrected meanwhile.
+func Create(ctx context.Context, db *sql.DB, id string, details Details, image *Image) (string, error) {
+	if id == "" {
+		id = uuid.NewString()
+	} else if _, err := uuid.Parse(id); err != nil {
+		return "", fmt.Errorf("create product: %w: its ID: %w", ErrInvalid, err)
+	}
 	err := events.InTransaction(ctx, db, func(queries *store.Queries) error {
 		batch, err := NewBatch(ctx, queries, 1)
 		if err != nil {
 			return err
 		}
-		id, err = batch.create(ctx, details, image)
-		return err
+		saved, err := queries.GetProduct(ctx, id)
+		if errors.Is(err, sql.ErrNoRows) {
+			return batch.createAs(ctx, id, details, image)
+		}
+		if err != nil {
+			return err
+		}
+		if units := details.Quantity; units != nil {
+			// It had none, so what came in is all that there is. Moving it again would count it twice.
+			details.Quantity = nil
+			if units.Amount != saved.Quantity {
+				details.Quantity = &QuantityChange{Kind: QuantityCount, Amount: units.Amount}
+			}
+		}
+		return batch.update(ctx, id, "", details, image)
 	})
 	if err != nil {
 		return "", fmt.Errorf("create product: %w", err)

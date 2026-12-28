@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"pos/internal/background"
 	"pos/internal/devices"
 )
 
@@ -128,14 +129,21 @@ func (n *Node) hear(ctx context.Context, conn *net.UDPConn) {
 			time.Sleep(time.Millisecond)
 			continue
 		}
-		var received packet
-		// Other programs may use the same port.
-		if err := json.Unmarshal(buffer[:size], &received); err != nil || received.App != appName || received.Port == 0 {
-			continue
-		}
-		received.clean()
-		n.meet(received, netip.AddrPortFrom(from.Addr().Unmap(), from.Port()))
+		_ = background.Contain(n.logger, "hear a PC", func() error {
+			n.take(buffer[:size], netip.AddrPortFrom(from.Addr().Unmap(), from.Port()))
+			return nil
+		})
 	}
+}
+
+// take reads a packet, which may be of another program that uses the same port.
+func (n *Node) take(content []byte, from netip.AddrPort) {
+	var received packet
+	if err := json.Unmarshal(content, &received); err != nil || received.App != appName || received.Port == 0 {
+		return
+	}
+	received.clean()
+	n.meet(received, from)
 }
 
 // meet notes where a PC is.

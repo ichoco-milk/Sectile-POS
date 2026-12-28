@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"io/fs"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -47,18 +48,26 @@ func (c *Connection) Get(ctx context.Context) (*sql.DB, error) {
 		if _, err := os.Stat(c.path + "-wal"); err == nil {
 			c.wasCut = true
 		}
+		if isGone, err := c.isGone(); err != nil {
+			return nil, err
+		} else if isGone {
+			return nil, ErrMissing
+		}
 		db, err := Open(ctx, c.path, c.deviceID)
 		if err != nil {
 			return nil, err
 		}
 		c.db = db
+		c.markAsMade()
 	}
 	return c.db, nil
 }
 
 // Use runs something that is quick with the open database, which is not replaced until it ends.
 func (c *Connection) Use(ctx context.Context, run func(db *sql.DB)) error {
-	c.using.RLock()
+	if err := c.beginUse(ctx); err != nil {
+		return err
+	}
 	defer c.using.RUnlock()
 	db, err := c.Get(ctx)
 	if err != nil {
@@ -66,6 +75,66 @@ func (c *Connection) Use(ctx context.Context, run func(db *sql.DB)) error {
 	}
 	run(db)
 	return nil
+}
+
+// beginUse gives up when ctx does, because replacing a large database takes longer than anybody waits for an answer.
+func (c *Connection) beginUse(ctx context.Context) error {
+	const lookEvery = 5 * time.Millisecond
+	for !c.using.TryRLock() {
+		select {
+		case <-ctx.Done():
+			return fmt.Errorf("%w: %w", ErrBusy, ctx.Err())
+		case <-time.After(lookEvery):
+		}
+	}
+	return nil
+}
+
+// madeSuffix is that of an empty file beside the database, which tells that there was one here. Without it, a database that is
+// gone would look like the first time that the app is opened, and the shop would go on selling with nothing.
+const madeSuffix = ".made"
+
+func (c *Connection) isGone() (bool, error) {
+	if _, err := os.Stat(c.path); !errors.Is(err, fs.ErrNotExist) {
+		return false, nil // If it cannot be read, opening it says why.
+	}
+	_, err := os.Stat(c.path + madeSuffix)
+	if errors.Is(err, fs.ErrNotExist) {
+		return false, nil
+	}
+	return err == nil, err
+}
+
+func (c *Connection) markAsMade() {
+	if err := os.WriteFile(c.path+madeSuffix, nil, 0o600); err != nil {
+		slog.Warn("not noted that there is a database", "error", err)
+	}
+}
+
+// StartOver makes an empty database if the one that there was is gone, because the user wants to go on without it. What is left
+// of that one goes to the folder of backups. If there is a database, it stays.
+func (c *Connection) StartOver(ctx context.Context) error {
+	if err := c.forgetGone(); err != nil {
+		return fmt.Errorf("start over: %w", err)
+	}
+	_, err := c.Get(ctx)
+	return err
+}
+
+func (c *Connection) forgetGone() error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if isGone, err := c.isGone(); err != nil || !isGone {
+		return err
+	}
+	dir, err := makeBackupFolder(c.path)
+	if err != nil {
+		return err
+	}
+	if err := moveSides(c.path, filepath.Join(dir, backupNameNow("replaced"))); err != nil {
+		return err
+	}
+	return removeIfThere(c.path + madeSuffix)
 }
 
 // IsOpen tells whether Get returns at once, because the database is already open.
@@ -168,6 +237,7 @@ func (c *Connection) Replace(ctx context.Context, name string, from *sql.DB, fin
 		return "", fmt.Errorf("use the other database: %w", errors.Join(err, bringBack(previous, c.path)))
 	}
 	c.wasCut = false
+	c.markAsMade()
 	return previous, nil
 }
 

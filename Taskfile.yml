@@ -51,12 +51,28 @@ tasks:
       - '"C:/Program Files (x86)/NSIS/makensis.exe" -V2 build/windows/installer.nsi'
 
   release:
-    summary: Builds what goes in a release of GitHub, with its version, as in `wails3 task release VERSION=1.0.0`
+    summary: Tests and builds what goes in a release of GitHub, with its version, as in `wails3 task release VERSION=1.0.0`
     requires:
       vars: [VERSION]
     cmds:
-      - go run ./build/version {{.VERSION}}
+      - go run ./build/version check {{.VERSION}}
+      - task: check
+      - task: test
+      - go run ./build/version write {{.VERSION}}
+      - task: release:data
+        vars: { VERSION: '{{.VERSION}}' }
       - task: build:installer
+      # Last, so that there is no tag without its installer.
+      - go run ./build/version tag {{.VERSION}}
+
+  # What the next versions are tested with.
+  release:data:
+    internal: true
+    env:
+      POS_RELEASE: '{{.VERSION}}'
+    cmds:
+      - go test -count=1 -run "^TestWriteRelease$" ./internal/rebuild ./internal/replication
+      - go test -count=1 -run "TestTheDataOfEachRelease|TestTheFormatsOfTheReleases" ./internal/rebuild ./internal/replication
 
   build:server:
     summary: Builds the same app without a window, served on localhost for browser tests
