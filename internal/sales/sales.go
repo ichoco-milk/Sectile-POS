@@ -49,6 +49,11 @@ type Item struct {
 	Quantity  int64
 	// PriceCents is that of each unit.
 	PriceCents int64
+	// IsUnlisted tells that it was not in the inventory. Its ProductID is a new UUID, or that of the same thing if it is
+	// pending since another sale. See ListPending.
+	IsUnlisted bool
+	// Barcode is what was scanned to sell something unlisted. It is empty in the rest.
+	Barcode string
 }
 
 type Payment struct {
@@ -92,7 +97,7 @@ func find(ctx context.Context, queries *store.Queries, id string) (Sale, error) 
 		CancelledAt: optionalTime(row.CancelledAt),
 	}
 	for _, item := range items {
-		sale.Items = append(sale.Items, Item{item.ProductID, item.Name, item.Quantity, item.PriceCents})
+		sale.Items = append(sale.Items, Item{item.ProductID, item.Name, item.Quantity, item.PriceCents, item.IsUnlisted, item.Barcode})
 	}
 	for _, payment := range paid {
 		sale.Payments = append(sale.Payments, Payment{payments.Method(payment.Method), payment.AmountCents, payment.ReceivedCents, payment.TransferID})
@@ -230,7 +235,7 @@ func ListSold(ctx context.Context, queries *store.Queries, id string) ([]Sold, e
 	}
 	list := make([]Sold, len(sale.Items))
 	for i, item := range sale.Items {
-		list[i].Item = Item{item.ProductID, item.Name, item.Quantity, item.PriceCents}
+		list[i].Item = Item{item.ProductID, item.Name, item.Quantity, item.PriceCents, item.IsUnlisted, item.Barcode}
 		for _, tax := range item.Taxes {
 			list[i].Taxes = append(list[i].Taxes, variables.Tax(tax))
 		}

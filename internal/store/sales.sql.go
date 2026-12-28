@@ -107,7 +107,7 @@ func (q *Queries) CreateSale(ctx context.Context, arg CreateSaleParams) error {
 }
 
 const createSaleItem = `-- name: CreateSaleItem :exec
-INSERT INTO sale_items (sale_id, position, product_id, name, quantity, price_cents) VALUES (?, ?, ?, ?, ?, ?)
+INSERT INTO sale_items (sale_id, position, product_id, name, quantity, price_cents, is_unlisted, barcode) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
 `
 
 type CreateSaleItemParams struct {
@@ -117,6 +117,8 @@ type CreateSaleItemParams struct {
 	Name       string
 	Quantity   int64
 	PriceCents int64
+	IsUnlisted bool
+	Barcode    string
 }
 
 func (q *Queries) CreateSaleItem(ctx context.Context, arg CreateSaleItemParams) error {
@@ -127,6 +129,8 @@ func (q *Queries) CreateSaleItem(ctx context.Context, arg CreateSaleItemParams) 
 		arg.Name,
 		arg.Quantity,
 		arg.PriceCents,
+		arg.IsUnlisted,
+		arg.Barcode,
 	)
 	return err
 }
@@ -146,6 +150,15 @@ DELETE FROM sales WHERE id = ?
 
 func (q *Queries) DeleteSale(ctx context.Context, id string) error {
 	_, err := q.db.ExecContext(ctx, deleteSale, id)
+	return err
+}
+
+const dismissProduct = `-- name: DismissProduct :exec
+INSERT INTO dismissed_products (product_id) VALUES (?) ON CONFLICT DO NOTHING
+`
+
+func (q *Queries) DismissProduct(ctx context.Context, productID string) error {
+	_, err := q.db.ExecContext(ctx, dismissProduct, productID)
 	return err
 }
 
@@ -218,6 +231,33 @@ func (q *Queries) GetSale(ctx context.Context, id string) (Sale, error) {
 	return i, err
 }
 
+const listDismissedProducts = `-- name: ListDismissedProducts :many
+SELECT product_id FROM dismissed_products ORDER BY product_id
+`
+
+func (q *Queries) ListDismissedProducts(ctx context.Context) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, listDismissedProducts)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var product_id string
+		if err := rows.Scan(&product_id); err != nil {
+			return nil, err
+		}
+		items = append(items, product_id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listPayments = `-- name: ListPayments :many
 SELECT sale_id, position, method, amount_cents, received_cents, transfer_id FROM payments WHERE sale_id = ? ORDER BY position
 `
@@ -252,8 +292,68 @@ func (q *Queries) ListPayments(ctx context.Context, saleID string) ([]Payment, e
 	return items, nil
 }
 
+const listPendingProducts = `-- name: ListPendingProducts :many
+SELECT sale_items.product_id, sale_items.name, sale_items.price_cents,
+       -- A sale can have the same thing twice, with another price. The last one counts.
+       CAST(max(sales.sold_at * 1000 + sale_items.position) AS INTEGER) AS last_sold,
+       CAST((
+           SELECT max(scanned.barcode) FROM sale_items AS scanned
+           WHERE scanned.is_unlisted = 1 AND scanned.product_id = sale_items.product_id
+       ) AS TEXT) AS barcode,
+       CAST(sum(sale_items.quantity) AS INTEGER) AS units
+FROM sale_items JOIN sales ON sales.id = sale_items.sale_id
+WHERE sale_items.is_unlisted = 1 AND sales.cancelled_at IS NULL
+  AND NOT EXISTS (SELECT 1 FROM products WHERE products.id = sale_items.product_id)
+  AND NOT EXISTS (SELECT 1 FROM joined_records WHERE joined_records.record_id = sale_items.product_id)
+  AND NOT EXISTS (SELECT 1 FROM dismissed_products WHERE dismissed_products.product_id = sale_items.product_id)
+GROUP BY sale_items.product_id
+ORDER BY last_sold, sale_items.product_id
+`
+
+type ListPendingProductsRow struct {
+	ProductID  string
+	Name       string
+	PriceCents int64
+	LastSold   int64
+	Barcode    string
+	Units      int64
+}
+
+// What was sold without being in the inventory and is still not there, with what was sold last at the end. The name and the price
+// are those of the last sale: SQLite takes them from the row of the max, as long as there is no other max nor min. One that was added and then deleted, or joined with
+// another one, is not pending.
+func (q *Queries) ListPendingProducts(ctx context.Context) ([]ListPendingProductsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listPendingProducts)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListPendingProductsRow
+	for rows.Next() {
+		var i ListPendingProductsRow
+		if err := rows.Scan(
+			&i.ProductID,
+			&i.Name,
+			&i.PriceCents,
+			&i.LastSold,
+			&i.Barcode,
+			&i.Units,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listSaleItems = `-- name: ListSaleItems :many
-SELECT sale_id, position, product_id, name, quantity, price_cents FROM sale_items WHERE sale_id = ? ORDER BY position
+SELECT sale_id, position, product_id, name, quantity, price_cents, is_unlisted, barcode FROM sale_items WHERE sale_id = ? ORDER BY position
 `
 
 func (q *Queries) ListSaleItems(ctx context.Context, saleID string) ([]SaleItem, error) {
@@ -272,6 +372,8 @@ func (q *Queries) ListSaleItems(ctx context.Context, saleID string) ([]SaleItem,
 			&i.Name,
 			&i.Quantity,
 			&i.PriceCents,
+			&i.IsUnlisted,
+			&i.Barcode,
 		); err != nil {
 			return nil, err
 		}

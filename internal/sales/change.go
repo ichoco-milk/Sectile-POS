@@ -17,10 +17,15 @@ import (
 const (
 	MadeType      = "sale_made"
 	CancelledType = "sale_cancelled"
+	DismissedType = "pending_product_dismissed"
 )
 
 // Appliers are those of the events of this package.
-var Appliers = []events.Applier{events.NewApplier(MadeType, applyMade), events.NewApplier(CancelledType, applyCancelled)}
+var Appliers = []events.Applier{
+	events.NewApplier(MadeType, applyMade),
+	events.NewApplier(CancelledType, applyCancelled),
+	events.NewApplier(DismissedType, applyDismissed),
+}
 
 // made is the event of a sale. Other PCs will read these events, and they are never written
 // again: a field can be added, but not renamed nor given another meaning.
@@ -52,6 +57,9 @@ type madeItem struct {
 	// CostCents is null when it is unknown.
 	CostCents *int64    `json:"costCents"`
 	Taxes     []madeTax `json:"taxes"`
+	// IsUnlisted and Barcode are as in Item.
+	IsUnlisted bool   `json:"isUnlisted,omitempty"`
+	Barcode    string `json:"barcode,omitempty"`
 }
 
 // madeTax is a tax that the price has in it. It is either a percentage or an amount.
@@ -75,6 +83,11 @@ type cancelled struct {
 	ID string `json:"id"`
 }
 
+// dismissed is the event that says that the user will not add a pending product to the inventory.
+type dismissed struct {
+	ProductID string `json:"productId"`
+}
+
 func newMadeItem(item Item, snapshot products.Snapshot) madeItem {
 	taxes := make([]madeTax, len(snapshot.Taxes))
 	for i, tax := range snapshot.Taxes {
@@ -82,7 +95,7 @@ func newMadeItem(item Item, snapshot products.Snapshot) madeItem {
 	}
 	return madeItem{
 		ProductID: item.ProductID, Name: item.Name, Quantity: item.Quantity, PriceCents: item.PriceCents,
-		CostCents: snapshot.CostCents, Taxes: taxes,
+		CostCents: snapshot.CostCents, Taxes: taxes, IsUnlisted: item.IsUnlisted, Barcode: item.Barcode,
 	}
 }
 
@@ -148,6 +161,7 @@ func add(ctx context.Context, queries *store.Queries, soldAt int64, sale made, i
 	for i, item := range sale.Items {
 		err := queries.CreateSaleItem(ctx, store.CreateSaleItemParams{
 			SaleID: sale.ID, Position: int64(i), ProductID: item.ProductID, Name: item.Name, Quantity: item.Quantity, PriceCents: item.PriceCents,
+			IsUnlisted: item.IsUnlisted, Barcode: item.Barcode,
 		})
 		if err != nil {
 			return fmt.Errorf("save item %d: %w", i, err)

@@ -73,6 +73,7 @@
       </span>
       <span class="min-w-0 flex-1">
         <span class="line-clamp-2 font-semibold wrap-anywhere">{item.name}</span>
+        {#if item.unlisted}<span class="block text-sm font-semibold text-warning">{t.unlisted.mark}</span>{/if}
         {#if item.previousCents !== undefined}
           <span class="block text-sm font-semibold text-warning">{t.previousPrice(formatMoney(item.previousCents))}</span>
         {/if}

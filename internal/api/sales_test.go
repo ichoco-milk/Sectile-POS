@@ -16,7 +16,7 @@ func TestSaleLifecycle(t *testing.T) {
 	handler := newDatabaseHandler(t, filepath.Join(t.TempDir(), "pos.db"))
 	product := createProduct(t, handler, `{"name":"Yerba","price":{"formula":"157.35"},"quantity":{"kind":"count","amount":5}}`)
 	const path = "/api/sales/" + saleID
-	body := `{"items":[{"productId":"` + product + `","name":"Yerba","quantity":2,"priceCents":15735}],` +
+	body := `{"items":[{"productId":"` + product + `","name":"Yerba","quantity":2,"priceCents":15735,"isUnlisted":false,"barcode":""}],` +
 		`"payments":[{"method":"cash","amountCents":31000,"receivedCents":50000,"transferId":null}]}`
 
 	var sale contract.Sale

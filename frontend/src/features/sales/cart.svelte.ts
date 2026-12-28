@@ -4,7 +4,7 @@ import { getProduct } from '$features/inventory'
 const STORAGE_KEY = 'pos.cart'
 
 /** The maximum of internal/sales/save.go. */
-const MAX_QUANTITY = 100_000
+export const MAX_QUANTITY = 100_000
 
 export type CartItem = {
   productId: string
@@ -16,6 +16,8 @@ export type CartItem = {
   isPriceAsked: boolean
   /** What it cost when it was added, if the product has another price since then. */
   previousCents?: number
+  /** Only in what is not in the inventory. Its barcode is empty if nobody scanned it. */
+  unlisted?: { barcode: string }
 }
 
 type Unfinished = {
@@ -63,7 +65,12 @@ class Cart {
   }
 
   /** Adds units of a product, and selects it. */
-  add({ id, name }: Product, priceCents: number, quantity: number, isPriceAsked = false) {
+  add(
+    { id, name }: Pick<Product, 'id' | 'name'>,
+    priceCents: number,
+    quantity: number,
+    { isPriceAsked = false, unlisted }: Pick<Partial<CartItem>, 'isPriceAsked' | 'unlisted'> = {},
+  ) {
     if (quantity < 1) return
     const index = this.items.findIndex((item) => item.productId === id && item.priceCents === priceCents)
     if (index >= 0) {
@@ -71,9 +78,16 @@ class Cart {
       this.setQuantity(index, this.items[index].quantity + quantity)
       return
     }
-    const item = { productId: id, name, quantity: Math.min(quantity, MAX_QUANTITY), priceCents, isPriceAsked }
+    const item = { productId: id, name, quantity: Math.min(quantity, MAX_QUANTITY), priceCents, isPriceAsked, unlisted }
     this.#save([...this.items, item])
     this.select(this.items.length - 1)
+  }
+
+  /** Adds units of something that is not in the inventory and was already scanned for this sale. It returns whether there was any. */
+  addAgain(barcode: string, quantity: number): boolean {
+    const item = this.items.findLast(({ unlisted }) => unlisted?.barcode === barcode)
+    if (item) this.add({ id: item.productId, name: item.name }, item.priceCents, quantity, item)
+    return item !== undefined
   }
 
   select(index: number) {
@@ -123,7 +137,9 @@ class Cart {
 }
 
 /** Returns an item with what its product is now. */
-function update(item: CartItem, { name, priceCents }: Product): CartItem {
+function update(before: CartItem, { name, priceCents }: Product): CartItem {
+  // Somebody added it to the inventory meanwhile.
+  const item = { ...before, unlisted: undefined }
   if (!priceCents || item.isPriceAsked) return { ...item, name }
   const first = item.previousCents ?? item.priceCents
   return { ...item, name, priceCents, previousCents: first === priceCents ? undefined : first }
@@ -151,6 +167,7 @@ const isCartItem = (item: Partial<CartItem> | null) =>
   typeof item.name === 'string' &&
   Number.isSafeInteger(item.quantity) &&
   Number.isSafeInteger(item.priceCents) &&
-  typeof item.isPriceAsked === 'boolean'
+  typeof item.isPriceAsked === 'boolean' &&
+  (item.unlisted === undefined || typeof item.unlisted?.barcode === 'string')
 
 export const cart = new Cart()

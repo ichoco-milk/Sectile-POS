@@ -240,6 +240,12 @@ so that the PCs of the shop do not find it.
 
 - **What the customer has in the hand can always be sold:** without stock, deleted since it was
   added, or with a barcode that nobody loaded. The app asks what it needs and never says no.
+- **What is not in the inventory is sold with Vender sin cargar** (`UnlistedForm`), which asks only for a name, how many and the
+  price. The item is `is_unlisted`, and its product ID is already the one that the product will have. So adding it later joins its
+  sales and its units to it. The same thing sold again gets the same ID, by its barcode or its name (`unlisted.ts`).
+- **Until somebody adds it, it is pending** (`sales.ListPending`). The inventory counts them on the button for a new product, and
+  its form goes through them one by one. Scanning one there also opens it. The user can take one out without adding it
+  (`pending_product_dismissed`), which does not change its sales.
 - **A sale keeps what it needs of each product:** the name and the price that the customer saw, and
   in its event also the cost and the taxes of that day. Changing the product later does not touch it.
 - **It is never changed nor deleted.** It is cancelled, once, which gives back the stock and keeps it
@@ -453,6 +459,7 @@ action has, so that a key means the same everywhere:
 | Change day | Left and right, 4 and 6 |
 | Move in a form | Arrows. In the list of a field, up and down choose from it. Left and right leave a text from its edges |
 | Show the variables | F4 |
+| Sell what is not in the inventory | F2 |
 | Search | F3. Enter goes to the results, and Escape clears it |
 | Show what was deleted | F8. There, + restores |
 | Refresh, copy | F2, F3 |

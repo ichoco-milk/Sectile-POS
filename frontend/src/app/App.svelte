@@ -57,8 +57,8 @@
   onblur={hideKeys}
 />
 
-<!-- Going from a product to another opens a new screen, although it is the same component. -->
-{#key route.path === paths.product && route.params.get('product')}
+<!-- Going from a product to another, or to the next pending one, opens a new screen, although it is the same component. -->
+{#key route.path === paths.product && (route.params.get('product') ?? route.params.get('pending'))}
   <Screen />
 {/key}
 <PairingNotice />

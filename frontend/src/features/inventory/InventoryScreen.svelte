@@ -1,15 +1,16 @@
 <script lang="ts">
   import { ArchiveRestore, FileSpreadsheet, PackagePlus, Plus, Trash2 } from '@lucide/svelte'
-  import type { Product } from '$contract'
-  import { network } from '$features/devices'
+  import type { PendingProduct, Product } from '$contract'
+  import { network, onArrival } from '$features/devices'
   import { i18n } from '$shared/i18n/i18n.svelte'
   import { onScan } from '$shared/keyboard/scanner'
   import { hrefTo, paths } from '$shared/routing/paths'
   import { route } from '$shared/routing/route.svelte'
   import Button from '$shared/ui/Button.svelte'
   import ConfirmDialog from '$shared/ui/ConfirmDialog.svelte'
-  import { deleteProduct, getProducts, getProductsByBarcode } from './api'
+  import { deleteProduct, getPendingProducts, getProducts, getProductsByBarcode } from './api'
   import { looksLikeBarcode } from './barcodeSearch.svelte'
+  import PendingDialog from './PendingDialog.svelte'
   import ProductCard from './ProductCard.svelte'
   import ProductList from './ProductList.svelte'
   import { ProductPages } from './productPages.svelte'
@@ -25,6 +26,17 @@
   let deleteDialog: ConfirmDialog
   let list: ProductList
   let stockDialog: StockDialog
+
+  /** What was sold without being here. */
+  let pending = $state.raw<PendingProduct[]>([])
+  let pendingDialog: PendingDialog
+
+  async function loadPending() {
+    // If it fails, so does the list of products, which says it.
+    pending = await getPendingProducts().catch(() => pending)
+  }
+  void loadPending()
+  onArrival(loadPending)
 
   /** Opens what was scanned, or the form to add it. */
   async function openBarcode(scanned: string) {
@@ -70,7 +82,18 @@
   {emptyText}
 >
   {#snippet actions()}
-    <Button iconOnly="right" Icon={Plus} action="add" label={t.add} href={hrefTo(paths.product, place)} />
+    {#if pending.length > 0}
+      <Button
+        iconOnly="right"
+        Icon={Plus}
+        badge={pending.length}
+        action="add"
+        label={t.pending.add(pending.length)}
+        onclick={() => pendingDialog.open()}
+      />
+    {:else}
+      <Button iconOnly="right" Icon={Plus} action="add" label={t.add} href={hrefTo(paths.product, place)} />
+    {/if}
     <Button
       iconOnly="right"
       Icon={PackagePlus}
@@ -108,6 +131,8 @@
     />
   {/snippet}
 </ProductList>
+
+<PendingDialog bind:this={pendingDialog} {pending} addHref={hrefTo(paths.product, place)} />
 
 <StockDialog bind:this={stockDialog} onsaved={() => list.refresh()} />
 

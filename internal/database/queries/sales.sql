@@ -83,7 +83,7 @@ SELECT CAST(coalesce(max(ticket_number), 0) AS INTEGER) FROM sales WHERE ticket_
 INSERT INTO sales (id, ticket_letter, ticket_number, sold_at, day, is_example) VALUES (?, ?, ?, ?, ?, ?);
 
 -- name: CreateSaleItem :exec
-INSERT INTO sale_items (sale_id, position, product_id, name, quantity, price_cents) VALUES (?, ?, ?, ?, ?, ?);
+INSERT INTO sale_items (sale_id, position, product_id, name, quantity, price_cents, is_unlisted, barcode) VALUES (?, ?, ?, ?, ?, ?, ?, ?);
 
 -- name: CreatePayment :exec
 INSERT INTO payments (sale_id, position, method, amount_cents, received_cents, transfer_id) VALUES (?, ?, ?, ?, ?, ?);
@@ -104,3 +104,29 @@ DELETE FROM sales WHERE id = ?;
 
 -- name: DeleteExampleSales :exec
 DELETE FROM sales WHERE is_example = 1;
+
+-- name: ListPendingProducts :many
+-- What was sold without being in the inventory and is still not there, with what was sold last at the end. The name and the price
+-- are those of the last sale: SQLite takes them from the row of the max, as long as there is no other max nor min. One that was added and then deleted, or joined with
+-- another one, is not pending.
+SELECT sale_items.product_id, sale_items.name, sale_items.price_cents,
+       -- A sale can have the same thing twice, with another price. The last one counts.
+       CAST(max(sales.sold_at * 1000 + sale_items.position) AS INTEGER) AS last_sold,
+       CAST((
+           SELECT max(scanned.barcode) FROM sale_items AS scanned
+           WHERE scanned.is_unlisted = 1 AND scanned.product_id = sale_items.product_id
+       ) AS TEXT) AS barcode,
+       CAST(sum(sale_items.quantity) AS INTEGER) AS units
+FROM sale_items JOIN sales ON sales.id = sale_items.sale_id
+WHERE sale_items.is_unlisted = 1 AND sales.cancelled_at IS NULL
+  AND NOT EXISTS (SELECT 1 FROM products WHERE products.id = sale_items.product_id)
+  AND NOT EXISTS (SELECT 1 FROM joined_records WHERE joined_records.record_id = sale_items.product_id)
+  AND NOT EXISTS (SELECT 1 FROM dismissed_products WHERE dismissed_products.product_id = sale_items.product_id)
+GROUP BY sale_items.product_id
+ORDER BY last_sold, sale_items.product_id;
+
+-- name: DismissProduct :exec
+INSERT INTO dismissed_products (product_id) VALUES (?) ON CONFLICT DO NOTHING;
+
+-- name: ListDismissedProducts :many
+SELECT product_id FROM dismissed_products ORDER BY product_id;

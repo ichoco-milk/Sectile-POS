@@ -17,6 +17,8 @@ sql:
             go_type: bool
           - column: sales.is_example
             go_type: bool
+          - column: sale_items.is_unlisted
+            go_type: bool
           - column: unapplied_events.is_waiting
             go_type: bool
           - column: invoices.is_test

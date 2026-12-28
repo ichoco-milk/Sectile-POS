@@ -22,7 +22,7 @@ it manages is `products`.
 
 | Domain | Responsible for | Backend | Frontend |
 |--------|-----------------|---------|----------|
-| Sales | What the shop sells, with its history | `internal/sales` | `features/sales` |
+| Sales | What the shop sells, with its history, and what it sold that is still not in the inventory | `internal/sales` | `features/sales` |
 | Invoices | The invoices of the sales, that ARCA (the tax agency) authorizes | `internal/invoices`, `internal/arca` | `features/invoices` |
 | Receipts | The design of the receipt that the customer takes, which is not an invoice | `internal/receipts` | `features/receipts` |
 | Payments | How the shop charges, and seeing the transfers arrive | `internal/payments`, `internal/mercadopago` | `features/payments` |

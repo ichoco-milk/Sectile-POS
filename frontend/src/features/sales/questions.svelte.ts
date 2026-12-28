@@ -5,6 +5,8 @@ import { cart } from './cart.svelte'
 export type Question =
   | { kind: 'price'; product: Product; quantity: number }
   | { kind: 'unknown'; barcode: string; quantity: number }
+  /** What is not in the inventory, to sell it anyway. The barcode is empty if it was not scanned. */
+  | { kind: 'unlisted'; name: string; barcode: string; quantity: number }
   /** Two PCs gave the same barcode to different products, without knowing. */
   | { kind: 'repeated'; barcode: string; products: Product[]; quantity: number }
 
@@ -23,6 +25,14 @@ export const questions = {
     const same = list.find((other) => productOf(other) === productOf(question))
     if (same) same.quantity += question.quantity
     else list.push(question)
+  },
+  /** Asks about the current one in another way. */
+  replace(question: Question) {
+    list[0] = question
+  },
+  /** Changes how many units the current one is about. What is scanned later is added to them. */
+  setQuantity(quantity: number) {
+    if (list[0]) list[0].quantity = quantity
   },
   /** Goes on to the next one. */
   next() {

@@ -4,6 +4,7 @@
   import {
     QuantityChangeKindCount,
     type FormulaAnalysis,
+    type PendingProduct,
     type ProductInput,
     type ProductToChange,
     type QuantityChange,
@@ -18,7 +19,7 @@
   import ErrorMessage from '$shared/ui/ErrorMessage.svelte'
   import { focusFirstError } from '$shared/ui/Field.svelte'
   import TextField from '$shared/ui/TextField.svelte'
-  import { analyzePrice, saveProduct } from './api'
+  import { addPendingProduct, analyzePrice, saveProduct } from './api'
   import BarcodeField from './BarcodeField.svelte'
   import type { Match } from './barcodeSearch.svelte'
   import { base64Of } from './photo'
@@ -30,6 +31,8 @@
   type Props = {
     /** The product to edit. Without one, it creates it. */
     product?: ProductToChange
+    /** What was sold without being in the inventory, if this is to add it. */
+    pending?: PendingProduct
     /** The barcode that a new product starts with. */
     initialBarcode: string
     /** The formula that the price starts with. */
@@ -42,7 +45,7 @@
     onsaved: (id: string, name: string) => void
   }
 
-  let { product, initialBarcode, initialFormula, variables, isUrgent = false, hasChanges = $bindable(), onsaved }: Props = $props()
+  let { product, pending, initialBarcode, initialFormula, variables, isUrgent = false, hasChanges = $bindable(), onsaved }: Props = $props()
 
   const t = $derived(i18n.t.inventory)
   const formId = $props.id()
@@ -50,7 +53,8 @@
   // The fields start from the product, and are the user's from then on.
   const initial = untrack(() => product)
   let barcode = $state(initial?.barcode ?? untrack(() => initialBarcode))
-  let name = $state(initial?.name ?? '')
+  const initialName = initial?.name ?? untrack(() => pending?.name) ?? ''
+  let name = $state(initialName)
   let costText = $state(formatForField(initial?.costCents ?? null))
   let formula = $state(untrack(() => initialFormula))
   let quantity = $state.raw<QuantityChange | null | undefined>(null)
@@ -84,7 +88,7 @@
   // What a barcode brings is one scan away, so it is not the user's work.
   $effect(() => {
     hasChanges =
-      (name !== (initial?.name ?? '') && name !== filled.name) ||
+      (name !== initialName && name !== filled.name) ||
       (photo !== (initial?.imageUrl ?? null) && photo !== filled.photo) ||
       (initial !== undefined && barcode !== initial.barcode) ||
       isPriceChanged ||
@@ -144,7 +148,8 @@
       // The last analysis may be of the text before the last key.
       analysis = await analyzePrice(formula, cost ?? null)
       if (!accepted || analysis.error) return await focusFirstError(form)
-      onsaved(await saveProduct(product?.id, accepted), name.trim())
+      const saved = pending ? addPendingProduct(pending.id, accepted) : saveProduct(product?.id, accepted)
+      onsaved(await saved, name.trim())
     } catch (error) {
       saveError = error
     } finally {

@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { ReceiptText, Trash2 } from '@lucide/svelte'
+  import { PackageOpen, ReceiptText, Trash2 } from '@lucide/svelte'
   import type { Payment, PaymentSettings, Product, Sale } from '$contract'
-  import { getProduct, getProductsByBarcode } from '$features/inventory'
+  import { getProduct, getProductsByBarcode, looksLikeBarcode } from '$features/inventory'
   import { getPaymentSettings } from '$features/payments'
   import { ApiError } from '$shared/api/client'
   import { formatMoment } from '$shared/dates'
@@ -52,11 +52,22 @@
         const { barcode, products } = await getProductsByBarcode(scanned)
         if (products.length > 1) questions.add({ kind: 'repeated', barcode, products, quantity })
         else if (products.length === 1) add(products[0], quantity)
-        else questions.add({ kind: 'unknown', barcode, quantity })
+        else if (!cart.addAgain(barcode, quantity)) questions.add({ kind: 'unknown', barcode, quantity })
       } catch (cause) {
         problem = t.notAdded(scanned, errorText(cause))
       }
     })
+  }
+
+  const sellUnlisted = (name: string, quantity: number) => questions.add({ kind: 'unlisted', name, barcode: '', quantity })
+
+  /** Starts from what is written, if the user began by looking for it. */
+  function askUnlisted() {
+    const { search } = field.read()
+    const quantity = field.takeQuantity() ?? field.read().quantity ?? 1
+    if (!looksLikeBarcode(search)) return sellUnlisted(search, quantity)
+    field.clear()
+    addBarcode(search, quantity)
   }
 
   $effect(() => onScan((barcode) => addBarcode(barcode, field.takeQuantity() ?? 1)))
@@ -93,7 +104,14 @@
   }
 
   async function pay(payment: Payment) {
-    const items = cart.items.map(({ productId, name, quantity, priceCents }) => ({ productId, name, quantity, priceCents }))
+    const items = cart.items.map(({ productId, name, quantity, priceCents, unlisted }) => ({
+      productId,
+      name,
+      quantity,
+      priceCents,
+      isUnlisted: unlisted !== undefined,
+      barcode: unlisted?.barcode ?? '',
+    }))
     try {
       lastSale = await saveSale(cart.id, { items, payments: [payment] })
     } catch (cause) {
@@ -128,14 +146,20 @@
 
   <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
   <main class="flex min-h-0 flex-1 flex-col gap-4" onmousedown={keepFocus}>
-    <ProductField
-      bind:this={field}
-      onchoose={add}
-      onbarcode={addBarcode}
-      onquantity={(quantity) => cart.setQuantity(cart.selectedIndex, quantity)}
-      onstep={(units) => cartItems?.step(units)}
-      onaccept={charge}
-    />
+    <div class="flex gap-3">
+      <div class="min-w-0 flex-1">
+        <ProductField
+          bind:this={field}
+          onchoose={add}
+          onbarcode={addBarcode}
+          onunlisted={sellUnlisted}
+          onquantity={(quantity) => cart.setQuantity(cart.selectedIndex, quantity)}
+          onstep={(units) => cartItems?.step(units)}
+          onaccept={charge}
+        />
+      </div>
+      <Button action="sellUnlisted" Icon={PackageOpen} label={t.unlisted.title} onclick={askUnlisted} />
+    </div>
     {#if problem}<p role="alert" class="font-semibold text-danger">{problem}</p>{/if}
     {#if cart.isFromBefore}<p class="text-ink-muted">{t.fromBefore(formatMoment(cart.startedAt))}</p>{/if}
 
@@ -168,7 +192,7 @@
   </main>
 </Screen>
 
-<QuestionDialog onend={focusField} />
+<QuestionDialog onwritten={() => field.clear()} onend={focusField} />
 
 <ChargeDialog
   bind:this={chargeDialog}

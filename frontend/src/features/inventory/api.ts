@@ -4,6 +4,8 @@ import type {
   FormulaAnalysis,
   Offer,
   OffersResponse,
+  PendingProduct,
+  PendingProductsResponse,
   PendingSitesResponse,
   ProductCreatedResponse,
   ProductInput,
@@ -52,6 +54,21 @@ export async function saveProduct(id: string | undefined, input: ProductInput): 
   }
   const response: ProductCreatedResponse = await (await request('POST', '/api/products', input)).json()
   return response.id
+}
+
+/** Returns what was sold without being in the inventory and is still to be added. */
+export const getPendingProducts = async (): Promise<PendingProduct[]> =>
+  (await getJson<PendingProductsResponse>('/api/pending-products')).products
+
+/** Adds one of them to the inventory. The units that were sold are already out of those that the user counts. */
+export async function addPendingProduct(id: string, input: ProductInput): Promise<string> {
+  await request('POST', `/api/pending-products/${id}`, input)
+  return id
+}
+
+/** Takes one of them out of the list, without adding it. */
+export async function dismissPendingProduct(id: string): Promise<void> {
+  await request('DELETE', `/api/pending-products/${id}`)
 }
 
 /** Takes a product out of the inventory, from where it can be restored. */

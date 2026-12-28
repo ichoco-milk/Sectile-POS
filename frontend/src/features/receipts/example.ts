@@ -7,8 +7,8 @@ export const exampleSale = (nameOf: (number: number) => string): Sale => ({
   soldAt: new Date().toISOString(),
   cancelledAt: null,
   items: [
-    { productId: '1', name: nameOf(1), quantity: 1, priceCents: 36_000 },
-    { productId: '2', name: nameOf(2), quantity: 5, priceCents: 38_000 },
+    { productId: '1', name: nameOf(1), quantity: 1, priceCents: 36_000, isUnlisted: false, barcode: '' },
+    { productId: '2', name: nameOf(2), quantity: 5, priceCents: 38_000, isUnlisted: false, barcode: '' },
   ],
   payments: [{ method: PaymentMethodCash, amountCents: 226_000, receivedCents: 300_000, transferId: null }],
 })
@@ -36,6 +36,8 @@ export function longExampleSale(names: string[]): Sale {
     name: names[i],
     quantity,
     priceCents,
+    isUnlisted: false,
+    barcode: '',
   }))
   const totalCents = items.reduce((sum, { quantity, priceCents }) => sum + quantity * priceCents, 0)
   const amountCents = totalCents - (totalCents % 1_000)

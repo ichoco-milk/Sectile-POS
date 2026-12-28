@@ -15,6 +15,8 @@
      * confuse: what saves, charges or confirms has its text.
      */
     iconOnly?: 'left' | 'right'
+    /** How many things wait behind an icon. The label has to say it too. */
+    badge?: number
     /** The action that the screen is for. */
     primary?: boolean
     /** What it does, if that is a common action. Its keys click the button. */
@@ -36,6 +38,7 @@
     label,
     Icon,
     iconOnly,
+    badge = 0,
     primary = false,
     action,
     digit,
@@ -61,6 +64,14 @@
     <!-- Its place in a form is always shown, like that of the fields. -->
     {#if digit}<KeyBadge keys={[digit]} />{/if}
     <Icon size={20} aria-hidden="true" />
+    {#if badge > 0}
+      <span
+        aria-hidden="true"
+        class="pointer-events-none absolute top-0.5 right-0.5 min-w-4.5 rounded-full bg-amber px-1 text-center text-xs leading-4.5 font-bold text-surface tabular-nums"
+      >
+        {badge > 99 ? '99+' : badge}
+      </span>
+    {/if}
     {#if action}
       <span
         class={[

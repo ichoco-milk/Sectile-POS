@@ -1,13 +1,15 @@
 import type { APIRequestContext, Page } from '@playwright/test'
 import type { BarcodeMatch, ProductInput, ProductPrice } from '../src/contract'
 
-/** Leaves the inventory without products, and with IVA as its only variable. */
+/** Leaves the inventory without products nor pending ones, and with IVA as its only variable. */
 export async function deleteEverything(request: APIRequestContext) {
   for (;;) {
     const { products } = await (await request.get('/api/products')).json()
     if (products.length === 0) break
     for (const { id } of products) await request.delete(`/api/products/${id}`)
   }
+  const pending = await (await request.get('/api/pending-products')).json()
+  for (const { id } of pending.products) await request.delete(`/api/pending-products/${id}`)
   const { variables } = await (await request.get('/api/variables')).json()
   for (const { id } of variables) await request.delete(`/api/variables/${id}`)
   await createVariable(request, 'IVA', '21%', true)

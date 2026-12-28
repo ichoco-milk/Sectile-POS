@@ -9,9 +9,16 @@
   import { cart } from './cart.svelte'
   import ProductChoice from './ProductChoice.svelte'
   import { addToCart, questions } from './questions.svelte'
+  import UnlistedForm from './UnlistedForm.svelte'
 
-  /** Runs when there is nothing else to ask. */
-  let { onend }: { onend: () => void } = $props()
+  type Props = {
+    /** Runs after adding something that was written, and is not in the inventory. */
+    onwritten: () => void
+    /** Runs when there is nothing else to ask. */
+    onend: () => void
+  }
+
+  let { onwritten, onend }: Props = $props()
 
   const t = $derived(i18n.t.sales)
   const formId = $props.id()
@@ -21,6 +28,7 @@
 
   const title = $derived.by(() => {
     if (question?.kind === 'price') return question.product.name
+    if (question?.kind === 'unlisted') return t.unlisted.title
     return question?.kind === 'repeated' ? t.repeatedTitle : t.unknownTitle
   })
 
@@ -46,12 +54,23 @@
     event.preventDefault()
     submitted = true
     if (question?.kind !== 'price' || priceError || price == null) return
-    cart.add(question.product, price, question.quantity, true)
+    cart.add(question.product, price, question.quantity, { isPriceAsked: true })
     dialog.close()
   }
 
   function choose(product: Product) {
     if (question) addToCart(product, question.quantity)
+    dialog.close()
+  }
+
+  function sellUnlisted() {
+    if (question?.kind !== 'unknown') return
+    const { barcode, quantity } = question
+    questions.replace({ kind: 'unlisted', name: '', barcode, quantity })
+  }
+
+  function onadded() {
+    if (question?.kind === 'unlisted' && !question.barcode) onwritten()
     dialog.close()
   }
 
@@ -85,15 +104,19 @@
   {:else if question?.kind === 'repeated'}
     <p class="text-ink-muted wrap-anywhere">{t.repeatedBarcode(question.barcode)}</p>
     <ProductChoice products={question.products} onchoose={choose} />
+  {:else if question?.kind === 'unlisted'}
+    <UnlistedForm id={formId} name={question.name} barcode={question.barcode} quantity={question.quantity} {onadded} />
   {:else if question}
     <p class="text-ink-muted wrap-anywhere">{t.unknownBarcode(question.barcode)}</p>
+    <div class="mt-4 flex flex-col gap-2">
+      <Button primary isDefault label={t.addToInventory} onclick={addToInventory} />
+      <Button action="quick" label={t.unlisted.title} onclick={sellUnlisted} />
+    </div>
   {/if}
   {#snippet actions()}
     <Button action="leaveForm" label={i18n.t.common.cancel} onclick={() => dialog.close()} />
-    {#if question?.kind === 'price'}
+    {#if question?.kind === 'price' || question?.kind === 'unlisted'}
       <Button primary submits={formId} label={t.addToSale} />
-    {:else if question?.kind === 'unknown'}
-      <Button primary isDefault label={t.addToInventory} onclick={addToInventory} />
     {/if}
   {/snippet}
 </Dialog>

@@ -23,7 +23,16 @@ export const sales = {
   clearConfirm: 'Vaciar',
 
   unknownTitle: 'No está en tu inventario',
-  unknownBarcode: (barcode: string) => `Ningún producto tiene el código ${barcode}. Si lo agregás, después seguís con esta venta.`,
+  unknownBarcode: (barcode: string) => `Ningún producto tiene el código ${barcode}. Agregalo y después seguís con esta venta, o vendelo ahora y cargalo en otro momento.`,
+  /** Selling what is not in the inventory. */
+  unlisted: {
+    title: 'Vender sin cargar',
+    offer: (name: string) => `Vender «${name}» sin cargarlo`,
+    explanation: 'Queda pendiente en el inventario, para cargarlo cuando tengas tiempo.',
+    mark: 'Sin cargar',
+    quantity: 'Cantidad',
+    quantityError: (max: string) => `Escribí un número entero, de 1 a ${max}`,
+  },
   addToInventory: 'Agregar al inventario',
   repeatedTitle: '¿Cuál es?',
   repeatedBarcode: (barcode: string) => `Hay más de un producto con el código ${barcode}.`,

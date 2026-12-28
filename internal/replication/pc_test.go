@@ -145,25 +145,26 @@ func sync(pcs ...*pc) {
 // tables has everything that comes from the events, in an order that does not depend on when it
 // arrived. What each PC keeps for itself is not there.
 var tables = map[string]string{
-	"events":            "SELECT run_id, number, type, data, occurred_at FROM events ORDER BY run_id, number",
-	"field_versions":    "SELECT * FROM field_versions ORDER BY record_id, field, run_id, number",
-	"unapplied_events":  "SELECT * FROM unapplied_events ORDER BY run_id, number",
-	"replaced_versions": "SELECT * FROM replaced_versions ORDER BY run_id, number, field",
-	"joined_records":    "SELECT * FROM joined_records ORDER BY record_id",
-	"products":          "SELECT * FROM products WHERE is_example = 0 ORDER BY id",
-	"distinct_products": "SELECT * FROM distinct_products ORDER BY product_id, other_id",
-	"stock_moves":       "SELECT * FROM stock_moves WHERE units <> 0 ORDER BY product_id",
-	"variables":         "SELECT * FROM variables ORDER BY id",
-	"payment_settings":  "SELECT * FROM payment_settings",
-	"receipt_design":    "SELECT * FROM receipt_design",
-	"receipt_images":    "SELECT * FROM receipt_images ORDER BY id",
-	"invoice_settings":  "SELECT * FROM invoice_settings",
-	"invoices":          "SELECT * FROM invoices ORDER BY id",
-	"devices":           "SELECT * FROM devices ORDER BY id",
-	"members":           "SELECT * FROM members ORDER BY network_id, device_id, run_id, number",
-	"sales":             "SELECT * FROM sales WHERE is_example = 0 ORDER BY id",
-	"sale_items":        "SELECT sale_items.* FROM sale_items JOIN sales ON sales.id = sale_id WHERE is_example = 0 ORDER BY sale_id, position",
-	"payments":          "SELECT payments.* FROM payments JOIN sales ON sales.id = sale_id WHERE is_example = 0 ORDER BY sale_id, position",
+	"events":             "SELECT run_id, number, type, data, occurred_at FROM events ORDER BY run_id, number",
+	"field_versions":     "SELECT * FROM field_versions ORDER BY record_id, field, run_id, number",
+	"unapplied_events":   "SELECT * FROM unapplied_events ORDER BY run_id, number",
+	"replaced_versions":  "SELECT * FROM replaced_versions ORDER BY run_id, number, field",
+	"joined_records":     "SELECT * FROM joined_records ORDER BY record_id",
+	"products":           "SELECT * FROM products WHERE is_example = 0 ORDER BY id",
+	"dismissed_products": "SELECT * FROM dismissed_products ORDER BY product_id",
+	"distinct_products":  "SELECT * FROM distinct_products ORDER BY product_id, other_id",
+	"stock_moves":        "SELECT * FROM stock_moves WHERE units <> 0 ORDER BY product_id",
+	"variables":          "SELECT * FROM variables ORDER BY id",
+	"payment_settings":   "SELECT * FROM payment_settings",
+	"receipt_design":     "SELECT * FROM receipt_design",
+	"receipt_images":     "SELECT * FROM receipt_images ORDER BY id",
+	"invoice_settings":   "SELECT * FROM invoice_settings",
+	"invoices":           "SELECT * FROM invoices ORDER BY id",
+	"devices":            "SELECT * FROM devices ORDER BY id",
+	"members":            "SELECT * FROM members ORDER BY network_id, device_id, run_id, number",
+	"sales":              "SELECT * FROM sales WHERE is_example = 0 ORDER BY id",
+	"sale_items":         "SELECT sale_items.* FROM sale_items JOIN sales ON sales.id = sale_id WHERE is_example = 0 ORDER BY sale_id, position",
+	"payments":           "SELECT payments.* FROM payments JOIN sales ON sales.id = sale_id WHERE is_example = 0 ORDER BY sale_id, position",
 }
 
 func (p *pc) rows(query string, args ...any) []string {
@@ -281,6 +282,35 @@ func (p *pc) saveSale(id, product string, units int64) {
 		Payments: []sales.Payment{{Method: payments.MethodTransfer, AmountCents: 100 * units}},
 	})
 	p.check(err)
+}
+
+// sellUnlisted sells something that is not in the inventory.
+func (p *pc) sellUnlisted(product, name string, units int64) {
+	p.t.Helper()
+	_, err := sales.Save(p.t.Context(), p.DB, uuid.NewString(), sales.Details{
+		Items:    []sales.Item{{ProductID: product, Name: name, Quantity: units, PriceCents: 100, IsUnlisted: true}},
+		Payments: []sales.Payment{{Method: payments.MethodTransfer, AmountCents: 100 * units}},
+	})
+	p.check(err)
+}
+
+// pending returns the IDs of what was sold and is still to be added.
+func (p *pc) pending() []string {
+	p.t.Helper()
+	list, err := sales.ListPending(p.t.Context(), p.DB)
+	p.check(err)
+	var ids []string
+	for _, product := range list {
+		ids = append(ids, product.ID)
+	}
+	return ids
+}
+
+func (p *pc) addPending(product, name string, quantity int64) {
+	p.t.Helper()
+	p.check(sales.AddPending(p.t.Context(), p.DB, product, products.Details{
+		Name: &name, Price: &products.Price{Formula: "1"}, Quantity: &products.QuantityChange{Kind: products.QuantityCount, Amount: quantity},
+	}, nil))
 }
 
 func (p *pc) cancel(sale string) {

@@ -76,6 +76,12 @@ func (d Details) check() error {
 			return fmt.Errorf("%w: item %d must have 1 to %d units, got %d", ErrInvalid, i, maxQuantity, item.Quantity)
 		case item.PriceCents < 0 || item.PriceCents > formula.MaxCents:
 			return fmt.Errorf("%w: the price of item %d must be between 0 and %d cents", ErrInvalid, i, formula.MaxCents)
+		case item.IsUnlisted && uuid.Validate(item.ProductID) != nil:
+			return fmt.Errorf("%w: the ID of item %d must be a UUID, got %q", ErrInvalid, i, item.ProductID)
+		case !item.IsUnlisted && item.Barcode != "":
+			return fmt.Errorf("%w: item %d is of the inventory, so its barcode is there", ErrInvalid, i)
+		case utf8.RuneCountInString(item.Barcode) > products.MaxBarcodeChars:
+			return fmt.Errorf("%w: the barcode of item %d must have up to %d characters", ErrInvalid, i, products.MaxBarcodeChars)
 		}
 		total += item.Quantity * item.PriceCents
 	}
@@ -146,8 +152,8 @@ func create(ctx context.Context, queries *store.Queries, id string, details Deta
 	}
 	onlyExamples := true
 	for i, item := range details.Items {
-		// A product that is not in this PC was either an example that was deleted, or newer than the
-		// copy that was restored. The customer has it anyway.
+		// A product that is not in this PC is unlisted, or was an example that was deleted, or newer than
+		// the copy that was restored. The customer has it anyway.
 		snapshot, err := products.TakeSnapshot(ctx, queries, set, item.ProductID)
 		if err != nil && !errors.Is(err, products.ErrNotFound) {
 			return err

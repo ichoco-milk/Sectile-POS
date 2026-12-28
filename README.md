@@ -14,7 +14,7 @@ The app is in Spanish.
 
 ## What it does
 
-- **Sales.** Scan or search products, charge in cash or by transfer, and look up or cancel past sales. Everything can be
+- **Sales.** Scan or search products, sell what is not loaded yet and add it later, charge in cash or by transfer, and look up or cancel past sales. Everything can be
   done from the keyboard, and most of it from the numpad alone.
 - **Inventory.** Products with photos, barcodes and stock. Scanning a new barcode looks up its name and photo on the internet.
 - **Prices with formulas.** A price can be `MARKUP + IVA` instead of a number, so changing one variable updates every

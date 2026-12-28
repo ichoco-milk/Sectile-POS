@@ -10,11 +10,14 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
+
 	"pos/internal/devices"
 	"pos/internal/events"
 	"pos/internal/payments"
 	"pos/internal/products"
 	"pos/internal/receipts"
+	"pos/internal/sales"
 	"pos/internal/store"
 	"pos/internal/variables"
 )
@@ -642,5 +645,57 @@ func TestTheDigestTellsWhatChanged(t *testing.T) {
 			t.Errorf("after %s: got %x, and it was %x before", statement, now, last)
 		}
 		last = now
+	}
+}
+
+func TestWhatIsPendingIsTheSameInAllThePCs(t *testing.T) {
+	a, b := newPC(t, "a"), newPC(t, "b")
+	bread, candle, bag := uuid.NewString(), uuid.NewString(), uuid.NewString()
+	a.sellUnlisted(bread, "Pan", 2)
+	a.sellUnlisted(candle, "Vela", 1)
+	a.sellUnlisted(bag, "Bolsa", 1)
+	sync(a, b)
+	if got := b.pending(); len(got) != 3 {
+		t.Fatalf("got %v, want the three", got)
+	}
+
+	// While they do not see each other, one sells more of what the other one adds.
+	b.addPending(bread, "Pan", 10)
+	b.check(sales.DismissPending(t.Context(), b.DB, candle))
+	a.sellUnlisted(bread, "Pan", 3)
+	// What one adds wins over the other one, that did not want it.
+	b.check(sales.DismissPending(t.Context(), b.DB, bag))
+	a.addPending(bag, "Bolsa", 5)
+	sync(a, b)
+	checkSame(t, a, b)
+	for _, p := range []*pc{a, b} {
+		if got := p.pending(); len(got) != 0 {
+			t.Errorf("%s still has %v", p.name, got)
+		}
+		if got := p.product(bread); got == nil || got.Quantity != 10-3 {
+			t.Errorf("%s has %+v, want 7 units", p.name, got)
+		}
+		if p.product(bag) == nil || p.product(candle) != nil {
+			t.Errorf("%s does not have only what was added", p.name)
+		}
+	}
+}
+
+func TestTwoPCsCanAddTheSamePendingProduct(t *testing.T) {
+	a, b := newPC(t, "a"), newPC(t, "b")
+	bread := uuid.NewString()
+	a.sellUnlisted(bread, "Pan", 2)
+	sync(a, b)
+	a.addPending(bread, "Pan", 10)
+	time.Sleep(2 * time.Millisecond)
+	b.addPending(bread, "Pan casero", 10)
+	sync(a, b)
+	checkSame(t, a, b)
+	// It is one product, and the user chooses the name.
+	if got := a.rows("SELECT quantity FROM products"); !slices.Equal(got, []string{"10"}) {
+		t.Errorf("got the quantities %v, want one product with 10", got)
+	}
+	if list, _, err := products.ListConflicts(t.Context(), a.DB, 9); err != nil || len(list) != 1 {
+		t.Errorf("got %d conflicts, %v; want that of the name", len(list), err)
 	}
 }

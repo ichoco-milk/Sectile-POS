@@ -1,7 +1,7 @@
 export type NamePart = { text: string; matches: boolean }
 
 /** As `searchable` in internal/products/search.go, so that it marks what the search found. */
-const searchable = (text: string) => text.normalize('NFD').replace(/\p{Mn}/gu, '').toLowerCase()
+export const searchable = (text: string) => text.normalize('NFD').replace(/\p{Mn}/gu, '').toLowerCase()
 
 /** Splits a name into what matches some word of a search and what does not. */
 export function highlight(name: string, search: string): NamePart[] {

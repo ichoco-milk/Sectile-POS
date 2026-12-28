@@ -19,6 +19,10 @@ type Device struct {
 	AddedAt int64
 }
 
+type DismissedProduct struct {
+	ProductID string
+}
+
 type DistinctProduct struct {
 	ProductID string
 	OtherID   string
@@ -208,6 +212,8 @@ type SaleItem struct {
 	Name       string
 	Quantity   int64
 	PriceCents int64
+	IsUnlisted bool
+	Barcode    string
 }
 
 type StockMove struct {

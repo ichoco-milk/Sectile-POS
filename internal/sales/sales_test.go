@@ -108,7 +108,7 @@ func TestASaleKeepsWhatItWas(t *testing.T) {
 	db := openDatabase(t)
 	yerba, bread := createProduct(t, db, "Yerba", "30% + IVA"), createProduct(t, db, "Pan", "500")
 	details := Details{
-		Items:    []Item{{yerba, "Yerba", 2, 15_730}, {bread, "Pan", 12, 50_000}},
+		Items:    []Item{{yerba, "Yerba", 2, 15_730, false, ""}, {bread, "Pan", 12, 50_000, false, ""}},
 		Payments: []Payment{{payments.MethodCash, 631_000, new(int64(700_000)), nil}},
 	}
 	before := time.Now().Truncate(time.Millisecond)
@@ -129,7 +129,7 @@ func TestASaleKeepsWhatItWas(t *testing.T) {
 	if again, err := Get(t.Context(), db, sale.ID); err != nil || !reflect.DeepEqual(again, sale) {
 		t.Errorf("got %+v, %v; want %+v", again, err, sale)
 	}
-	if next := save(t, db, inCash(Item{bread, "Pan", 1, 50_000})); next.Ticket != "A-0002" {
+	if next := save(t, db, inCash(Item{bread, "Pan", 1, 50_000, false, ""})); next.Ticket != "A-0002" {
 		t.Errorf("ticket = %s, want A-0002", next.Ticket)
 	}
 	if _, err := Get(t.Context(), db, uuid.NewString()); !errors.Is(err, ErrNotFound) {
@@ -142,7 +142,7 @@ func TestTheSameSaleIsSavedOnce(t *testing.T) {
 	db := openDatabase(t)
 	yerba := createProduct(t, db, "Yerba", "500")
 	details := Details{
-		Items:    []Item{{yerba, "Yerba", 3, 50_000}},
+		Items:    []Item{{yerba, "Yerba", 3, 50_000, false, ""}},
 		Payments: []Payment{{payments.MethodCash, 150_000, new(int64(200_000)), nil}},
 	}
 	id := uuid.NewString()
@@ -167,7 +167,7 @@ func TestTheSameSaleIsSavedOnce(t *testing.T) {
 func TestCancelPutsTheUnitsBackOnce(t *testing.T) {
 	db := openDatabase(t)
 	yerba := createProduct(t, db, "Yerba", "500")
-	sale := save(t, db, inCash(Item{yerba, "Yerba", 3, 50_000}, Item{yerba, "Yerba", 1, 40_000}))
+	sale := save(t, db, inCash(Item{yerba, "Yerba", 3, 50_000, false, ""}, Item{yerba, "Yerba", 1, 40_000, false, ""}))
 	checkQuantity(t, db, yerba, 6)
 	for range 2 {
 		if err := Cancel(t.Context(), db, sale.ID); err != nil {
@@ -194,7 +194,7 @@ func TestAProductThatIsGoneCanBeSold(t *testing.T) {
 	if err := products.Delete(t.Context(), db, deleted); err != nil {
 		t.Fatal(err)
 	}
-	sale := save(t, db, inCash(Item{deleted, "Yerba", 1, 50_000}, Item{uuid.NewString(), "Pan", 1, 100}))
+	sale := save(t, db, inCash(Item{deleted, "Yerba", 1, 50_000, false, ""}, Item{uuid.NewString(), "Pan", 1, 100, false, ""}))
 	checkQuantity(t, db, deleted, 9)
 	if err := Cancel(t.Context(), db, sale.ID); err != nil {
 		t.Fatal(err)
@@ -206,12 +206,12 @@ func TestAProductThatIsGoneCanBeSold(t *testing.T) {
 func TestSalesOfExamplesAreDeletedWithThem(t *testing.T) {
 	db := openDatabase(t)
 	yerba, example := createProduct(t, db, "Yerba", "500"), createExample(t, db)
-	sold := Item{example.ID, example.Name, 4, *example.PriceCents}
+	sold := Item{example.ID, example.Name, 4, *example.PriceCents, false, ""}
 	onlyExample := save(t, db, inCash(sold))
 	if events := recorded(t, db); events != nil {
 		t.Errorf("got the events %s, want none", events)
 	}
-	mixed := save(t, db, inCash(sold, Item{yerba, "Yerba", 1, 50_000}))
+	mixed := save(t, db, inCash(sold, Item{yerba, "Yerba", 1, 50_000, false, ""}))
 	checkQuantity(t, db, example.ID, 2)
 
 	// Once it is saved, the example is a product like any other, and what moves needs an event.
@@ -252,7 +252,7 @@ func TestEventsKeepTheirFormat(t *testing.T) {
 	yerba := createProduct(t, db, "Yerba", "30% + IVA")
 	unknown := uuid.NewString()
 	sale := save(t, db, Details{
-		Items: []Item{{yerba, "Yerba", 2, 15_730}, {unknown, "Ñoquis", 1, 100}},
+		Items: []Item{{yerba, "Yerba", 2, 15_730, false, ""}, {unknown, "Ñoquis", 1, 100, false, ""}},
 		Payments: []Payment{
 			{payments.MethodTransfer, 20_000, nil, nil},
 			{payments.MethodCash, 11_000, new(int64(20_000)), nil},
@@ -384,7 +384,7 @@ func TestDaysHavePages(t *testing.T) {
 func TestSaveRejectsWhatIsNotASale(t *testing.T) {
 	db := openDatabase(t)
 	yerba := createProduct(t, db, "Yerba", "500")
-	good := func() Details { return inCash(Item{yerba, "Yerba", 1, 50_000}) }
+	good := func() Details { return inCash(Item{yerba, "Yerba", 1, 50_000, false, ""}) }
 	pay := func(list ...Payment) func(*Details) { return func(d *Details) { d.Payments = list } }
 	for name, spoil := range map[string]func(*Details){
 		"nothing sold":         func(d *Details) { d.Items = nil },
@@ -396,7 +396,7 @@ func TestSaveRejectsWhatIsNotASale(t *testing.T) {
 		"too many units":       func(d *Details) { d.Items[0].Quantity = maxQuantity + 1 },
 		"negative price":       func(d *Details) { d.Items[0].PriceCents = -1 },
 		"price out of range":   func(d *Details) { d.Items[0].PriceCents = 100_000_000_000 },
-		"total out of range":   func(d *Details) { d.Items[0] = Item{yerba, "Yerba", maxQuantity, 1_000_001} },
+		"total out of range":   func(d *Details) { d.Items[0] = Item{yerba, "Yerba", maxQuantity, 1_000_001, false, ""} },
 		"not paid":             pay(),
 		"unknown method":       pay(Payment{"seashells", 50_000, nil, nil}),
 		"paid twice":           pay(Payment{payments.MethodCash, 50_000, nil, nil}, Payment{payments.MethodCash, 50_000, nil, nil}),
@@ -427,7 +427,7 @@ func TestSaveRejectsWhatIsNotASale(t *testing.T) {
 	// It is rounded by up to the largest step, and what costs nothing can be given.
 	for _, details := range []Details{
 		{Items: good().Items, Payments: []Payment{{payments.MethodCash, 50_000 - payments.MaxRoundingCents, nil, nil}}},
-		inCash(Item{yerba, "Yerba", 1, 0}),
+		inCash(Item{yerba, "Yerba", 1, 0, false, ""}),
 	} {
 		save(t, db, details)
 	}
@@ -436,7 +436,7 @@ func TestSaveRejectsWhatIsNotASale(t *testing.T) {
 func TestASaleKeepsTheTransferThatPaidIt(t *testing.T) {
 	db := openDatabase(t)
 	sale := save(t, db, Details{
-		Items:    []Item{{createProduct(t, db, "Yerba", "500"), "Yerba", 1, 50_000}},
+		Items:    []Item{{createProduct(t, db, "Yerba", "500"), "Yerba", 1, 50_000, false, ""}},
 		Payments: []Payment{{payments.MethodTransfer, 50_000, nil, new("987")}},
 	})
 	if got := sale.Payments[0].TransferID; got == nil || *got != "987" {

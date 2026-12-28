@@ -246,6 +246,13 @@ func (p *pc) fill() (productID string) {
 	p.check(p.db().QueryRowContext(ctx, "SELECT id FROM products WHERE is_example = 1").Scan(&example))
 	p.sell(example)
 	p.sell(example, productID)
+	unlisted := uuid.NewString()
+	_, err = sales.Save(ctx, p.db(), uuid.NewString(), sales.Details{
+		Items:    []sales.Item{{ProductID: unlisted, Name: "Pan", Quantity: 1, PriceCents: 100, IsUnlisted: true, Barcode: "A-9"}},
+		Payments: []sales.Payment{{Method: payments.MethodTransfer, AmountCents: 100}},
+	})
+	p.check(err)
+	p.check(sales.DismissPending(ctx, p.db(), unlisted))
 	// Another PC changes a barcode that is still to come.
 	run := uuid.NewString()
 	_, err = replication.Receive(ctx, p.db(), replication.Batch{Runs: []replication.Run{{ID: run, DeviceID: "other"}}, Events: []events.Event{{

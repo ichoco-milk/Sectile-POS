@@ -66,6 +66,29 @@ type SaleItem struct {
 	Quantity  int64  `json:"quantity"`
 	// PriceCents is that of each unit.
 	PriceCents int64 `json:"priceCents"`
+	// IsUnlisted tells that it was not in the inventory. Its ProductID is then a UUID that the frontend makes, or that of the
+	// PendingProduct if it is the same thing.
+	IsUnlisted bool `json:"isUnlisted"`
+	// Barcode is what was scanned to sell something unlisted. It is empty in the rest.
+	Barcode string `json:"barcode"`
+}
+
+// PendingProductsResponse has what was sold without being in the inventory and is still not there, with what was sold last at the
+// end.
+type PendingProductsResponse struct {
+	Products []PendingProduct `json:"products"`
+}
+
+type PendingProduct struct {
+	// ID is the one that the product will have.
+	ID string `json:"id"`
+	// Name and PriceCents are those of the last sale.
+	Name       string `json:"name"`
+	PriceCents int64  `json:"priceCents"`
+	// Barcode is empty if nobody scanned it.
+	Barcode string `json:"barcode"`
+	// Units are all those that were sold.
+	Units int64 `json:"units"`
 }
 
 type Payment struct {

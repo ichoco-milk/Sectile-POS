@@ -46,14 +46,15 @@ func ReadDigest(ctx context.Context, db *sql.DB) (Digest, error) {
 		receipt, receiptErr := queries.GetReceiptDesign(ctx)
 		// An image never changes.
 		images, imagesErr := queries.ListReceiptImageIDs(ctx)
+		dismissed, dismissedErr := queries.ListDismissedProducts(ctx)
 		invoices, invoicesErr := queries.CountInvoicesByStatus(ctx)
-		if err := errors.Join(productsErr, variablesErr, settingsErr, salesErr, issuerErr, receiptErr, imagesErr, invoicesErr); err != nil {
+		if err := errors.Join(productsErr, variablesErr, settingsErr, salesErr, issuerErr, receiptErr, imagesErr, dismissedErr, invoicesErr); err != nil {
 			return fmt.Errorf("read what the tables say: %w", err)
 		}
 
 		var sourceErr, tablesErr error
 		digest.Source, sourceErr = sumUp(database.SchemaVersion(), progress, unapplied)
-		digest.Tables, tablesErr = sumUp(products, variables, settings, sales, issuer, receipt, images, invoices)
+		digest.Tables, tablesErr = sumUp(products, variables, settings, sales, issuer, receipt, images, dismissed, invoices)
 		return errors.Join(sourceErr, tablesErr)
 	})
 	if err != nil {

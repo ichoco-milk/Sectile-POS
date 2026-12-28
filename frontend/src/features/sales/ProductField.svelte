@@ -17,6 +17,8 @@
     onchoose: (product: Product, quantity: number) => void
     /** Runs with a barcode that was written by hand. */
     onbarcode: (barcode: string, quantity: number) => void
+    /** Runs with a name that no product has, to sell it anyway. */
+    onunlisted: (name: string, quantity: number) => void
     /** Runs with a quantity without a product, as in `3*`. */
     onquantity: (quantity: number) => void
     /** Runs with + and - while nothing is written. */
@@ -25,7 +27,7 @@
     onaccept: () => void
   }
 
-  let { onchoose, onbarcode, onquantity, onstep, onaccept }: Props = $props()
+  let { onchoose, onbarcode, onunlisted, onquantity, onstep, onaccept }: Props = $props()
 
   /** A scan writes faster than this, and does not need the list. */
   const SEARCH_DELAY_MS = 100
@@ -45,6 +47,10 @@
   let error = $state.raw<unknown>()
   let active = $state(0)
   const products = $derived(found?.products ?? [])
+  /** What the list offers to sell without being in the inventory, as nothing was found. */
+  const unlisted = $derived(
+    found && !error && products.length === 0 && !looksLikeBarcode(found.search) ? found.search : undefined,
+  )
   const showsList = $derived(focused && written.search !== '' && (found !== undefined || error !== undefined))
 
   $effect(() => {
@@ -100,6 +106,7 @@
     }
     const product = found?.search === written.search ? products.at(active) : undefined
     if (product) choose(product)
+    else if (unlisted === written.search) onunlisted(unlisted, quantity ?? 1)
   }
 
   let step: number | undefined
@@ -144,6 +151,13 @@
     return quantity
   }
 
+  /** Returns what is written, which stays there. */
+  export const read = () => written
+
+  export function clear() {
+    text = ''
+  }
+
   const shortcut = (element: HTMLElement) =>
     register({ element, keys: actionKeys.search, label: t.product, repeats: false, run: focus })
 
@@ -167,7 +181,7 @@
       aria-autocomplete="list"
       aria-expanded={showsList}
       aria-controls={listId}
-      aria-activedescendant={showsList && products.length > 0 ? optionId(active) : undefined}
+      aria-activedescendant={showsList && (products.length > 0 || unlisted) ? optionId(active) : undefined}
       data-leaves-quick={text === '' || undefined}
       bind:value={text}
       onfocus={() => (focused = true)}
@@ -212,6 +226,20 @@
             {product.priceCents ? formatMoney(product.priceCents) : i18n.t.inventory.withoutPrice}
           </span>
         </li>
+      {:else}
+        {#if unlisted}
+          <!-- svelte-ignore a11y_click_events_have_key_events -->
+          <li
+            id={optionId(0)}
+            role="option"
+            aria-selected="true"
+            class="cursor-pointer bg-primary px-3 py-2 font-semibold wrap-anywhere text-on-primary"
+            onmousedown={(event) => event.preventDefault()}
+            onclick={() => onunlisted(unlisted, written.quantity ?? 1)}
+          >
+            {t.unlisted.offer(unlisted)}
+          </li>
+        {/if}
       {/each}
     </ul>
   </div>

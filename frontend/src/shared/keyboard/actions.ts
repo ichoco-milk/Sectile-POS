@@ -39,6 +39,8 @@ export const actionKeys = {
   seeChanges: ['F7'],
   remove: ['-'],
   search: ['F3'],
+  /** Sells what is not in the inventory. */
+  sellUnlisted: ['F2'],
   showDeleted: ['F8'],
   /** Leaves something for later, and goes to the next one. */
   skip: ['PageDown'],

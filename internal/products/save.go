@@ -37,6 +37,16 @@ func Create(ctx context.Context, db *sql.DB, details Details, image *Image) (str
 	return id, nil
 }
 
+// CreateSold adds a product that was sold before being in the inventory, with the ID that it has in the sales. So the units that
+// were sold are already out of those that the user counts. The caller checks that there is none with that ID.
+func CreateSold(ctx context.Context, queries *store.Queries, id string, details Details, image *Image) error {
+	batch, err := NewBatch(ctx, queries, 1)
+	if err != nil {
+		return err
+	}
+	return batch.createAs(ctx, id, details, image)
+}
+
 // Batch saves several products in one transaction. It reads only once what is the same for all of them.
 type Batch struct {
 	queries *store.Queries
@@ -71,12 +81,16 @@ func (b *Batch) Update(ctx context.Context, id string, details Details) error {
 }
 
 func (b *Batch) create(ctx context.Context, details Details, image *Image) (string, error) {
+	id := uuid.NewString()
+	return id, b.createAs(ctx, id, details, image)
+}
+
+func (b *Batch) createAs(ctx context.Context, id string, details Details, image *Image) error {
 	// Without a price it is wrong, as if the user had left it empty.
 	details.Price = cmp.Or(details.Price, &Price{})
-	id := uuid.NewString()
 	createdAt := b.createdAt
 	b.createdAt--
-	return id, saveNew(ctx, b.queries, b.set, store.Product{ID: id, CreatedAt: createdAt}, details, image)
+	return saveNew(ctx, b.queries, b.set, store.Product{ID: id, CreatedAt: createdAt}, details, image)
 }
 
 // Update changes a product. The revision is that of GetToChange, of when the user began. It is empty to

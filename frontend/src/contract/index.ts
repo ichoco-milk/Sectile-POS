@@ -1731,6 +1731,41 @@ export interface SaleItem {
    * PriceCents is that of each unit.
    */
   priceCents: number /* int64 */;
+  /**
+   * IsUnlisted tells that it was not in the inventory. Its ProductID is then a UUID that the frontend makes, or that of the
+   * PendingProduct if it is the same thing.
+   */
+  isUnlisted: boolean;
+  /**
+   * Barcode is what was scanned to sell something unlisted. It is empty in the rest.
+   */
+  barcode: string;
+}
+/**
+ * PendingProductsResponse has what was sold without being in the inventory and is still not there, with what was sold last at the
+ * end.
+ */
+export interface PendingProductsResponse {
+  products: PendingProduct[];
+}
+export interface PendingProduct {
+  /**
+   * ID is the one that the product will have.
+   */
+  id: string;
+  /**
+   * Name and PriceCents are those of the last sale.
+   */
+  name: string;
+  priceCents: number /* int64 */;
+  /**
+   * Barcode is empty if nobody scanned it.
+   */
+  barcode: string;
+  /**
+   * Units are all those that were sold.
+   */
+  units: number /* int64 */;
 }
 export interface Payment {
   method: PaymentMethod;

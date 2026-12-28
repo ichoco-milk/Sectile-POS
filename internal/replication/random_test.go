@@ -12,6 +12,8 @@ import (
 	"strconv"
 	"testing"
 
+	"github.com/google/uuid"
+
 	"pos/internal/conflicts"
 	"pos/internal/devices"
 	"pos/internal/events"
@@ -184,7 +186,9 @@ func (h *history) step(p *pc) {
 	ctx := h.t.Context()
 	exists, deleted := p.rows("SELECT id FROM products WHERE deleted_at IS NULL"), p.rows("SELECT id FROM products WHERE deleted_at IS NOT NULL")
 	names := p.rows("SELECT id FROM variables WHERE deleted_at IS NULL")
-	switch choice := h.IntN(112); {
+	switch choice := h.IntN(118); {
+	case choice >= 112:
+		h.changePending(p)
 	case choice >= 109:
 		h.separate(p)
 	case choice >= 106:
@@ -289,6 +293,24 @@ func (h *history) separate(p *pc) {
 		RecordID: ways[h.IntN(len(ways))].RecordID, Kept: h.Int64N(20), Separated: h.Int64N(20),
 	})
 	p.check(err)
+}
+
+// changePending sells what is not in the inventory, or decides what to do with something that was sold so.
+func (h *history) changePending(p *pc) {
+	pending := p.pending()
+	switch choice := h.IntN(4); {
+	case choice < 2 || len(pending) == 0:
+		id := uuid.NewString()
+		if len(pending) > 0 && h.IntN(2) == 0 {
+			id = h.one(pending)
+		}
+		p.sellUnlisted(id, h.word(), 1+h.Int64N(3))
+	case choice == 2:
+		p.check(sales.DismissPending(h.t.Context(), p.DB, h.one(pending)))
+	case h.counts:
+		// Several PCs may add the same one, and each of them counts its units.
+		p.addPending(h.one(pending), h.word(), h.Int64N(20))
+	}
 }
 
 // changeDevices lets a PC in the network of another one or takes it out, and gives a name to one of them.

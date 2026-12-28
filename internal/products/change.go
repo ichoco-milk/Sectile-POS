@@ -122,7 +122,9 @@ func apply(ctx context.Context, queries *store.Queries, event events.Event, chan
 		product = store.Product{ID: changed.ID, CreatedAt: changed.CreatedAt}
 	}
 	if changed.CreatedAt != 0 {
-		// Two PCs can have the same example, if the folder of one was copied to the other, and both save it.
+		// Two PCs can have the same example, if the folder of one was copied to the other, and both save it. Or both can add what
+		// was sold without being in the inventory.
+		product.CreatedAt = min(product.CreatedAt, changed.CreatedAt)
 		product.CreatedIn = lowest(product.CreatedIn, &event.RunID)
 	}
 	if changed.Moved != 0 {

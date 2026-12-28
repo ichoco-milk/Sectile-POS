@@ -34,6 +34,25 @@ export const inventory = {
     use: (price: string) => `Usar ${price}`,
     explanation: 'El sugerido es el precio del medio, redondeado. Al usarlo queda como precio fijo.',
   },
+  /** What was sold without being in the inventory. */
+  pending: {
+    add: (count: number) => `Nuevo producto (${count === 1 ? '1 pendiente' : `${count} pendientes`})`,
+    question: (count: number) =>
+      count === 1
+        ? 'Vendiste un producto que todavía no está en el inventario.'
+        : `Vendiste ${count} productos que todavía no están en el inventario.`,
+    /** Those that do not fit in the list. */
+    others: (count: number) => `y ${count} más`,
+    start: (count: number) => `Cargar pendientes (${count})`,
+    title: (count: number) => `Cargar pendientes (${count})`,
+    sold: (units: string, price: string) => `Ya vendiste ${units}, a ${price}.`,
+    quantityHint: 'En Cantidad poné cuántos quedan ahora: lo vendido ya está descontado.',
+    later: 'Dejar para después',
+    dismiss: 'No cargarlo',
+    dismissQuestion: (name: string) => `¿No cargar ${name}?`,
+    dismissWarning: 'Sale de los pendientes. Las ventas que ya hiciste quedan como están.',
+    dismissConfirm: 'No cargarlo',
+  },
   openProduct: 'Abrir',
   name: 'Nombre',
   cost: 'Costo de compra',
