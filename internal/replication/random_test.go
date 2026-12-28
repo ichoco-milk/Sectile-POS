@@ -18,6 +18,7 @@ import (
 	"pos/internal/formula"
 	"pos/internal/payments"
 	"pos/internal/products"
+	"pos/internal/receipts"
 	"pos/internal/sales"
 	"pos/internal/variables"
 )
@@ -240,6 +241,8 @@ func (h *history) step(p *pc) {
 		_ = variables.Update(ctx, p.DB, h.one(names), "", details)
 	case choice < 74 && len(names) > 0:
 		p.check(variables.Delete(ctx, p.DB, h.one(names)))
+	case choice < 75:
+		h.saveReceipt(p)
 	case choice < 76:
 		p.check(payments.Save(ctx, p.DB, payments.Settings{CashStepCents: []int64{1, 1_000, 5_000}[h.IntN(3)]}))
 	case choice < 92:
@@ -330,6 +333,18 @@ func (h *history) formula(p *pc) string {
 		text += " + " + h.one(names)
 	}
 	return text
+}
+
+// saveReceipt has one image, or two, that several PCs may add.
+func (h *history) saveReceipt(p *pc) {
+	design := newReceiptDesign(h.word())
+	design.PaperWidthMM = 58 + h.Int64N(2)
+	id := receiptImageID
+	if h.IntN(2) == 0 {
+		id = "00000000-0000-4000-8000-000000000002"
+		design.Components[0].Options["image"] = json.RawMessage(`"` + id + `"`)
+	}
+	p.check(receipts.Save(h.t.Context(), p.DB, design, map[string][]byte{id: []byte("\x89PNG\r\n\x1a\n" + id)}))
 }
 
 func (h *history) details(p *pc) products.Details {

@@ -14,6 +14,7 @@ import (
 	"pos/internal/events"
 	"pos/internal/payments"
 	"pos/internal/products"
+	"pos/internal/receipts"
 	"pos/internal/store"
 	"pos/internal/variables"
 )
@@ -38,6 +39,7 @@ func TestAnotherPCMakesTheSameFromTheEvents(t *testing.T) {
 	a.check(products.Restore(ctx, a.DB, pencil))
 	a.check(variables.Delete(ctx, a.DB, markup))
 	a.check(payments.Save(ctx, a.DB, payments.Settings{CashStepCents: 5_000}))
+	a.check(receipts.Save(ctx, a.DB, newReceiptDesign("Kiosco"), map[string][]byte{receiptImageID: image.Content}))
 	a.cancel(a.sell(eraser, 2))
 	a.sell(eraser, 3)
 	// An example never leaves its PC. But a sale can have one, and then it can become a product.
@@ -481,6 +483,32 @@ func TestAnEventWaitsForThoseThatItNeeds(t *testing.T) {
 	}
 }
 
+// This version applies what it knows of an event that waited, and keeps that there is more, as if it had come in order.
+func TestAnEventThatWaitedMayHaveSomethingNewer(t *testing.T) {
+	inOrder, late := newPC(t, "in order"), newPC(t, "late")
+	created := Batch{Runs: []Run{{ID: "first", DeviceID: "c", StartedAt: 1}}, Events: []events.Event{{
+		Version: events.Version{RunID: "first", Number: 1}, Type: products.ChangeType, OccurredAt: 1,
+		Data: `{"id":"x","createdAt":1,"changes":{"name":{"value":"Goma","replaces":[]}}}`,
+	}}}
+	changed := Batch{Runs: []Run{{ID: "second", DeviceID: "c", StartedAt: 2}}, Events: []events.Event{{
+		Version: events.Version{RunID: "second", Number: 1}, Type: products.ChangeType, OccurredAt: 2,
+		Data: `{"id":"x","changes":{"barcode":{"value":"A-1","replaces":[]}},"weight":3}`,
+	}}}
+	for _, batch := range []Batch{created, changed} {
+		inOrder.check(inOrder.receive(batch))
+	}
+	for _, batch := range []Batch{changed, created} {
+		late.check(late.receive(batch))
+	}
+	checkSame(t, inOrder, late)
+	if got := late.rows("SELECT run_id, is_waiting FROM unapplied_events"); !slices.Equal(got, []string{"second|0"}) {
+		t.Errorf("got %q, want the one that this version does not know whole", got)
+	}
+	if got := late.product("x").Barcode; got != "A-1" {
+		t.Errorf("got the barcode %q", got)
+	}
+}
+
 func TestEventsThatMakeNoSenseArePassedOn(t *testing.T) {
 	a, b := newPC(t, "a"), newPC(t, "b")
 	id := a.createProduct("Goma", 1)
@@ -603,6 +631,7 @@ func TestTheDigestTellsWhatChanged(t *testing.T) {
 		"UPDATE products SET quantity = quantity + 1",
 		"UPDATE variables SET name = 'OTRA'",
 		"UPDATE payment_settings SET cash_step_cents = 12300",
+		"UPDATE receipt_design SET design = '{}'",
 		"UPDATE sales SET cancelled_at = 1",
 		"DELETE FROM sales",
 	} {

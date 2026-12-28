@@ -406,6 +406,9 @@ func TestSaveRejectsWhatIsNotASale(t *testing.T) {
 		"received too little":  pay(Payment{payments.MethodCash, 50_000, new(int64(49_999)), nil}),
 		"transfer in cash":     pay(Payment{payments.MethodCash, 50_000, nil, new("1")}),
 		"empty transfer":       pay(Payment{payments.MethodTransfer, 50_000, nil, new("")}),
+		"same transfer twice": pay(
+			Payment{payments.MethodTransfer, 20_000, nil, new("1")}, Payment{payments.MethodTransfer, 30_000, nil, new("1")},
+		),
 		"change of a transfer": pay(Payment{payments.MethodTransfer, 50_000, new(int64(50_000)), nil}),
 	} {
 		t.Run(name, func(t *testing.T) {

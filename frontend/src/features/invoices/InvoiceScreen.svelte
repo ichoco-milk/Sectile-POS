@@ -9,6 +9,8 @@
     type Invoice,
     type InvoiceOverview,
   } from '$contract'
+  import { getReceiptSettings } from '$features/receipts'
+  import { newestAnswer } from '$shared/answers'
   import { i18n } from '$shared/i18n/i18n.svelte'
   import { hrefTo, paths } from '$shared/routing/paths'
   import { route } from '$shared/routing/route.svelte'
@@ -33,6 +35,8 @@
   let invoice = $state.raw<Invoice>()
   let overview = $state.raw<InvoiceOverview>()
   let error = $state.raw<unknown>()
+  /** The most common one, unless the settings say another. */
+  let paperWidthMm = $state(80)
   let creditDialog = $state<CreditDialog>()
   let discardDialog: ConfirmDialog
 
@@ -45,15 +49,24 @@
     isFromSale && invoice ? hrefTo(paths.sale, { sale: invoice.saleId }) : hrefTo(paths.invoices, { page }),
   )
 
+  const ask = newestAnswer()
+
   async function load() {
+    const isNewest = ask()
     try {
-      ;[invoice, overview] = await Promise.all([getInvoice(id), getOverview()])
+      const loaded = await Promise.all([getInvoice(id), getOverview()])
+      if (!isNewest()) return
+      ;[invoice, overview] = loaded
       error = undefined
     } catch (cause) {
-      error = cause
+      if (isNewest()) error = cause
     }
   }
   void load()
+  getReceiptSettings().then(
+    ({ design }) => (paperWidthMm = design.paperWidthMm),
+    () => {},
+  )
 
   $effect(() => {
     if (!isPending) return
@@ -108,7 +121,7 @@
           <Button digit="2" label={t.seeSale} href={hrefTo(paths.sale, { sale: invoice.saleId })} />
         {/if}
       </div>
-      {#if invoice.status === InvoiceStatusAuthorized}<InvoicePaper {invoice} />{/if}
+      {#if invoice.status === InvoiceStatusAuthorized}<InvoicePaper {invoice} {paperWidthMm} />{/if}
     {/if}
   </main>
 </Screen>

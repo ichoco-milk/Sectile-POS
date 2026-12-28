@@ -98,6 +98,7 @@ test('everything fits in the title bar of the smallest window', async ({ page })
     'sell',
     'sales',
     'sales/sale',
+    'sales/receipt',
     'invoices',
     'invoices/invoice',
     'invoices/settings',
@@ -113,6 +114,7 @@ test('everything fits in the title bar of the smallest window', async ({ page })
     'review',
     'settings',
     'settings/backup',
+    'settings/receipt',
     'settings/logs',
   ]
   for (const path of screens) {

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { FileCheck } from '@lucide/svelte'
+  import type { Snippet } from 'svelte'
   import {
     InvoiceNeedCredit,
     InvoiceStatusAuthorized,
@@ -9,6 +10,7 @@
   } from '$contract'
   import { i18n } from '$shared/i18n/i18n.svelte'
   import { moveFocus } from '$shared/keyboard/arrows'
+  import { hrefTo, paths } from '$shared/routing/paths'
   import { route } from '$shared/routing/route.svelte'
   import Button from '$shared/ui/Button.svelte'
   import { getOverview, getSaleInvoices } from './api'
@@ -21,9 +23,11 @@
     isCancelled: boolean
     /** Whether cancelling the sale leaves an invoice to undo. */
     isInvoiced?: boolean
+    /** What else can be done with the sale, before its invoice. */
+    children: Snippet
   }
 
-  let { saleId, isCancelled, isInvoiced = $bindable(false) }: Props = $props()
+  let { saleId, isCancelled, isInvoiced = $bindable(false), children }: Props = $props()
 
   const POLL_MS = 1500
 
@@ -37,13 +41,13 @@
   /** Those of the environment in which this PC invoices now. */
   const current = $derived(invoices.filter(({ isTest }) => isTest === overview?.isTest))
   const isWaiting = $derived(current.some(({ status }) => status === InvoiceStatusPending))
-  const hasInvoice = $derived(
-    current.some(
+  const live = $derived(
+    current.find(
       ({ isCredit, status }) => !isCredit && (status === InvoiceStatusPending || status === InvoiceStatusAuthorized),
     ),
   )
   const toCredit = $derived(current.find(({ needs }) => needs === InvoiceNeedCredit))
-  const canInvoice = $derived(overview?.isReady && !isCancelled && !hasInvoice)
+  const canInvoice = $derived(overview?.isReady && !isCancelled && !live)
 
   $effect(() => {
     isInvoiced = current.some(({ isCredit, status }) => !isCredit && status === InvoiceStatusAuthorized)
@@ -76,27 +80,27 @@
   })
 </script>
 
-{#if invoices.length > 0 || canInvoice}
-  <section class="flex flex-col gap-3" aria-label={t.title} {@attach moveFocus('moveInList', i18n.t.keyboard.move)}>
-    {#each invoices as invoice (invoice.id)}
-      <InvoiceRow {invoice} from="sale" />
-    {/each}
-    <div class="flex gap-3">
-      {#if canInvoice}
-        <Button
-          primary
-          action="quick"
-          Icon={FileCheck}
-          label={invoices.length > 0 ? t.makeAgain : t.make}
-          onclick={() => customerDialog.open()}
-        />
-      {/if}
-      {#if toCredit}
-        <Button primary action="quick" Icon={FileCheck} label={t.makeCredit} onclick={() => creditDialog?.open()} />
-      {/if}
-    </div>
-  </section>
-{/if}
+<section class="flex flex-col gap-3" {@attach moveFocus('moveInList', i18n.t.keyboard.move)}>
+  <div class="flex flex-wrap gap-3">
+    {@render children()}
+    {#if canInvoice}
+      <Button
+        digit="5"
+        Icon={FileCheck}
+        label={invoices.length > 0 ? t.makeAgain : t.make}
+        onclick={() => customerDialog.open()}
+      />
+    {:else if live}
+      <Button digit="5" Icon={FileCheck} label={t.seeInvoice} href={hrefTo(paths.invoice, { invoice: live.id, from: 'sale' })} />
+    {/if}
+    {#if toCredit}
+      <Button digit="7" Icon={FileCheck} label={t.makeCredit} onclick={() => creditDialog?.open()} />
+    {/if}
+  </div>
+  {#each invoices as invoice (invoice.id)}
+    <InvoiceRow {invoice} from="sale" />
+  {/each}
+</section>
 
 <CustomerDialog bind:this={customerDialog} {saleId} ondone={load} />
 {#if toCredit}<CreditDialog bind:this={creditDialog} invoice={toCredit} ondone={load} />{/if}

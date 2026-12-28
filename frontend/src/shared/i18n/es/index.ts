@@ -10,6 +10,7 @@ import { keyboard } from './keyboard'
 import { logs } from './logs'
 import { merge } from './merge'
 import { payments } from './payments'
+import { receipts } from './receipts'
 import { review } from './review'
 import { sales } from './sales'
 import { settings } from './settings'
@@ -31,6 +32,7 @@ export const es = {
   logs,
   merge,
   payments,
+  receipts,
   review,
   sales,
   settings,

@@ -9,8 +9,9 @@
   import { LogsScreen } from '$features/logs'
   import { MergeScreen } from '$features/merge'
   import { PaymentsScreen } from '$features/payments'
+  import { ReceiptSettingsScreen } from '$features/receipts'
   import { ReviewScreen } from '$features/review'
-  import { SalesScreen, SaleScreen, SellScreen } from '$features/sales'
+  import { ReceiptScreen, SalesScreen, SaleScreen, SellScreen } from '$features/sales'
   import { SettingsScreen } from '$features/settings'
   import { VariablesScreen } from '$features/variables'
   import { hideKeys, showKeysOnControl } from '$shared/keyboard/keyHints'
@@ -22,6 +23,7 @@
     [paths.sell]: SellScreen,
     [paths.sales]: SalesScreen,
     [paths.sale]: SaleScreen,
+    [paths.receipt]: ReceiptScreen,
     [paths.invoices]: InvoicesScreen,
     [paths.invoice]: InvoiceScreen,
     [paths.invoiceSettings]: InvoiceSettingsScreen,
@@ -37,6 +39,7 @@
     [paths.review]: ReviewScreen,
     [paths.settings]: SettingsScreen,
     [paths.backup]: BackupScreen,
+    [paths.receiptSettings]: ReceiptSettingsScreen,
     [paths.logs]: LogsScreen,
   }
 

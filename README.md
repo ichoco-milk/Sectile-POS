@@ -23,6 +23,7 @@ The app is in Spanish.
   list of another program, after seeing what would change.
 - **Several PCs.** The PCs of a shop find each other on the local network and copy their data directly. Each one keeps
   working while the others are off.
+- **Receipts** for the customer, with your logo and a design that you change while seeing it. For rolls of 58 mm, 80 mm or another width.
 - **Electronic invoices** through ARCA, the Argentine tax agency.
 - **Transfers.** With a connected Mercado Pago account, it shows when a customer's transfer arrives.
 - **Updates** from GitHub, with one click.

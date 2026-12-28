@@ -167,6 +167,7 @@
               {#if sale.isCancelled}
                 <span class="font-semibold text-danger">{t.cancelled}</span>
               {:else}
+                {#if sale.lacksInvoice}<span class="text-sm font-semibold text-warning">{t.lacksInvoice}</span>{/if}
                 <span class="text-ink-muted">
                   {sale.methods.map((method) => i18n.t.payments.methods[method]).join(', ')}
                 </span>

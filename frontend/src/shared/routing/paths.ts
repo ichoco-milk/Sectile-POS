@@ -3,6 +3,7 @@ export const paths = {
   sell: '/sell',
   sales: '/sales',
   sale: '/sales/sale',
+  receipt: '/sales/receipt',
   invoices: '/invoices',
   invoice: '/invoices/invoice',
   invoiceSettings: '/invoices/settings',
@@ -18,6 +19,7 @@ export const paths = {
   review: '/review',
   settings: '/settings',
   backup: '/settings/backup',
+  receiptSettings: '/settings/receipt',
   logs: '/settings/logs',
 }
 

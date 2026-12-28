@@ -72,7 +72,7 @@ test('a scan in the home screen starts the sale, which is charged with the numpa
 
   // What is done with the sale, and then back to the home screen.
   await numpad(page, '*')
-  await expect(page.getByRole('heading', { name: /^Venta / })).toBeVisible()
+  await expect(heading(page, 'Ticket')).toBeVisible()
   await numpad(page, '/')
   await expect(search(page)).toBeFocused()
   await numpad(page, '/')

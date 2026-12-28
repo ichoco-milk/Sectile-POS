@@ -96,7 +96,7 @@ func again(ctx context.Context, connection *database.Connection) (wasDone bool, 
 		return false, err
 	}
 	err = remake(ctx, connection, db)
-	if current, getErr := connection.Get(ctx); getErr == nil && current != db && err != nil {
+	if errors.Is(err, database.ErrReplaced) {
 		// Somebody restored a copy meanwhile, for example. The one that there is now may not need it.
 		return false, nil
 	}
@@ -116,6 +116,7 @@ func countToTryAgain(ctx context.Context, connection *database.Connection) (int6
 	return count, nil
 }
 
+// remake returns database.ErrReplaced if there is another database before it ends.
 func remake(ctx context.Context, connection *database.Connection, db *sql.DB) error {
 	if err := clean(connection, fileName); err != nil {
 		return err
@@ -130,11 +131,12 @@ func remake(ctx context.Context, connection *database.Connection, db *sql.DB) er
 		clean(connection, fileName)
 	}()
 
-	position, err := replication.Copy(ctx, db, made, 0)
+	position, err := fill(ctx, db, made)
 	if err != nil {
-		return fmt.Errorf("apply the events again: %w", err)
-	}
-	if err := copyImages(ctx, db, made); err != nil {
+		// Only here, because a Replace that fails also leaves the connection with another one.
+		if current, getErr := connection.Get(ctx); getErr == nil && current != db {
+			return database.ErrReplaced
+		}
 		return err
 	}
 	previous, err := connection.Replace(ctx, fileName, db, func(ctx context.Context, path string) error {
@@ -163,6 +165,14 @@ func remake(ctx context.Context, connection *database.Connection, db *sql.DB) er
 		slog.Warn("replaced database not deleted", "error", err)
 	}
 	return nil
+}
+
+// fill gives a new database what the events of another one say, and returns the position of the last one.
+func fill(ctx context.Context, from, to *sql.DB) (position int64, err error) {
+	if position, err = replication.Copy(ctx, from, to, 0); err != nil {
+		return 0, fmt.Errorf("apply the events again: %w", err)
+	}
+	return position, copyImages(ctx, from, to)
 }
 
 // copyImages gives a database the photos that it lacks and another one has. The events come before.

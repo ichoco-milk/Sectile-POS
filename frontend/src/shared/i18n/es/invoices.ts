@@ -20,7 +20,9 @@ const helpSections: HelpSection[] = [
   {
     title: 'Cómo se factura',
     options: [
-      ['Facturar', 'está en cada venta, después de cobrarla. Elegís si es para un consumidor final o para alguien con DNI o CUIT.'],
+      ['Ticket de ARCA', 'está en cada venta, después de cobrarla, y hace la factura. Cobrar no factura nada. Elegís si es para un consumidor final o para alguien con DNI o CUIT.'],
+      ['Ticket para el cliente', 'es el comprobante común de la venta. No va a ARCA y no reemplaza a la factura.'],
+      ['Sin facturar', 'marca en Ventas las que todavía no tienen factura.'],
       ['Hacer nota de crédito', 'anula en ARCA la factura de una venta que anulaste. Una factura autorizada no se puede borrar.'],
       ['Facturar de nuevo', 'aparece si ARCA rechazó la factura. Una rechazada no vale.'],
       ['Mandar ahora', 'vuelve a intentar con las que están esperando a ARCA.'],
@@ -82,7 +84,9 @@ export const invoices = {
   certificateEnded: 'El certificado de ARCA de esta PC venció. Hasta que cargues otro no se puede facturar.',
   see: 'Ver',
 
-  make: 'Facturar',
+  make: 'Ticket de ARCA',
+  seeInvoice: 'Ver factura',
+  confirm: 'Facturar',
   makeCredit: 'Hacer nota de crédito',
   makeAgain: 'Facturar de nuevo',
   creditQuestion: '¿Hacer la nota de crédito?',

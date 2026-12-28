@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Undo2 } from '@lucide/svelte'
+  import { ReceiptText, Undo2 } from '@lucide/svelte'
   import { formatMoment } from '$shared/dates'
   import { formatMoney } from '$shared/money'
   import { i18n } from '$shared/i18n/i18n.svelte'
@@ -8,12 +8,12 @@
   import type { Sale } from '$contract'
   import { onArrival } from '$features/devices'
   import { SaleInvoices } from '$features/invoices'
+  import { changeOf, paidOf, totalOf } from '$features/payments'
   import Button from '$shared/ui/Button.svelte'
   import ConfirmDialog from '$shared/ui/ConfirmDialog.svelte'
   import ErrorMessage from '$shared/ui/ErrorMessage.svelte'
   import Screen from '$shared/ui/Screen.svelte'
   import { cancelSale, getSale } from './api'
-  import { changeOf, paidOf, totalOf } from './payment'
 
   // Each sale is a new screen, so what the address says is read once.
   const id = route.params.get('sale') ?? ''
@@ -94,7 +94,15 @@
           <p class="pt-1 text-ink-muted">{t.transferArrived}</p>
         {/if}
       </section>
-      <SaleInvoices saleId={sale.id} isCancelled={sale.cancelledAt !== null} bind:isInvoiced />
+      <SaleInvoices saleId={sale.id} isCancelled={sale.cancelledAt !== null} bind:isInvoiced>
+        <Button
+          primary
+          action="quick"
+          Icon={ReceiptText}
+          label={i18n.t.receipts.make}
+          href={hrefTo(paths.receipt, { sale: id, day, page: day && page })}
+        />
+      </SaleInvoices>
       {#if !sale.cancelledAt}
         <div>
           <Button danger Icon={Undo2} action="remove" label={t.cancel} onclick={() => cancelDialog.open()} />

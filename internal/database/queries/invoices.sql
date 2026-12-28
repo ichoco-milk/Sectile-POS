@@ -82,3 +82,15 @@ SELECT data FROM events
 WHERE type = 'sale_made' AND CAST(data ->> '$.id' AS TEXT) = CAST(sqlc.arg(id) AS TEXT)
 ORDER BY run_id DESC, number DESC
 LIMIT 1;
+
+-- name: ListSalesWithoutInvoice :many
+-- Those of some sales that can be invoiced, and have no invoice that ARCA authorized or may still do.
+SELECT sales.id
+FROM json_each(CAST(sqlc.arg(sale_ids) AS TEXT)) AS asked CROSS JOIN sales ON sales.id = asked.value
+WHERE sales.cancelled_at IS NULL AND sales.is_example = 0
+  AND EXISTS (SELECT 1 FROM payments WHERE payments.sale_id = sales.id AND payments.amount_cents > 0)
+  AND NOT EXISTS (
+      SELECT 1 FROM invoices
+      WHERE invoices.sale_id = sales.id AND invoices.is_test = sqlc.arg(is_test) AND invoices.credited_id IS NULL
+        AND invoices.status IN ('pending', 'authorized')
+  );

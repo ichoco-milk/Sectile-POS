@@ -1431,6 +1431,54 @@ export interface ExamplesInput {
 }
 
 //////////
+// source: receipts.go
+
+/**
+ * ReceiptSettings are how the receipt of a sale looks. It is not an invoice.
+ */
+export interface ReceiptSettings {
+  design: ReceiptDesign;
+  /**
+   * Images are the data URLs of those that the design shows, by their ID, which is a UUID.
+   */
+  images: { [key: string]: string};
+}
+/**
+ * ReceiptSettingsResponse has no design until somebody changes that of the app.
+ */
+export interface ReceiptSettingsResponse {
+  design: ReceiptDesign | null;
+  images: { [key: string]: string};
+}
+export interface ReceiptDesign {
+  /**
+   * PaperWidthMM is that of the roll. What the printer reaches is a bit less.
+   */
+  paperWidthMm: number /* int64 */;
+  textSize: ReceiptSize;
+  /**
+   * Components go from the top to the bottom.
+   */
+  components: ReceiptComponent[];
+}
+/**
+ * ReceiptComponent is a part of a receipt. Its types and options are in features/receipts/components, and the backend keeps
+ * also those that this version does not know.
+ */
+export interface ReceiptComponent {
+  id: string;
+  type: string;
+  /**
+   * Options that are missing have the value that the app gives them. The one called image is the ID of an image.
+   */
+  options: { [key: string]: unknown };
+}
+export const ReceiptSizeSmall = "small";
+export const ReceiptSizeMedium = "medium";
+export const ReceiptSizeLarge = "large";
+export type ReceiptSize = typeof ReceiptSizeSmall | typeof ReceiptSizeMedium | typeof ReceiptSizeLarge;
+
+//////////
 // source: review.go
 
 /**
@@ -1647,6 +1695,10 @@ export interface SaleSummary {
   itemCount: number /* int64 */;
   paidCents: number /* int64 */;
   methods: PaymentMethod[];
+  /**
+   * LacksInvoice tells that this PC could still invoice it. It is always false in one that does not invoice.
+   */
+  lacksInvoice: boolean;
 }
 export interface Sale extends SaleInput {
   id: string;

@@ -45,6 +45,15 @@ Facts that are easy to miss and costly to learn late. How the code is written is
   IVA, and the invoices need that. Deleting such a variable leaves its percentage in
   the prices as a common one, which then counts as profit. The app warns about it.
 
+## Receipts
+
+- **They have not been printed on a real printer yet.** The width was checked in PDFs of 58 and 80 mm. Each printer has its own
+  margins, so the first thing is "Imprimir prueba".
+- **The shop can change the notice that a receipt is not an invoice.** ARCA asks for the usual words in the remitos (RG 1415), and
+  whether it does for this receipt was not confirmed with an accountant.
+- **A receipt does not replace the invoice.** The app marks the sales without one, but it does not stop anybody from leaving them so.
+- **All the PCs share the width of the paper.** A shop with printers of two widths has to choose one.
+
 ## Invoices
 
 - **The real ARCA has not answered to this app yet.** It was written from its manuals, and tested with a server that follows them

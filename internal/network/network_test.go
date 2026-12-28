@@ -14,6 +14,7 @@ import (
 	"net/netip"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -685,6 +686,47 @@ func TestConnectionThatBreaks(t *testing.T) {
 	}
 	first.waitForQuantity(pen, 10-2*5*5)
 	second.waitForQuantity(pen, 10-2*5*5)
+}
+
+// A PC of the network that asks for a lot and reads nothing only loses its connection.
+func TestPCThatAsksWithoutReading(t *testing.T) {
+	t.Parallel()
+	lan := newLAN(t)
+	first, second := lan.add("Caja 1"), lan.add("Caja 2")
+	second.linkWith(first)
+	membership := second.membership()
+	first.mu.Lock()
+	address := netip.AddrPortFrom(netip.MustParseAddr("127.0.0.1"), first.listenPort)
+	first.mu.Unlock()
+	second.turnOff()
+	first.eventually("seeing that the other one left", func() bool { return first.talkCount() == 0 })
+
+	conn, err := second.connect(t.Context(), address, first.identity.ID, forSync)
+	second.check(err)
+	defer conn.Close()
+	second.check(writeMessage(conn, hello{
+		presence: presence{Protocol: protocol, NetworkID: membership.NetworkID, Port: 1},
+		Since:    membership.Since, Admissions: membership.Admissions, RunID: "another", Clock: time.Now().UnixMilli(),
+	}))
+	second.check(writeMessage(conn, message{Have: replication.Progress{}}))
+	// The answer has the hash too, so the room that there is for them ends soon.
+	wanted := message{WantedImage: strings.Repeat("x", 1<<20)}
+	second.check(conn.SetWriteDeadline(time.Now().Add(3 * time.Second)))
+	for range 100 {
+		if err = writeMessage(conn, wanted); err != nil {
+			break
+		}
+	}
+	if err == nil {
+		t.Fatal("the PC went on reading what it cannot answer")
+	}
+	first.eventually("ending the connection", func() bool { return first.talkCount() == 0 })
+}
+
+func (pc *testPC) talkCount() int {
+	pc.mu.Lock()
+	defer pc.mu.Unlock()
+	return pc.talks
 }
 
 func TestPhotos(t *testing.T) {

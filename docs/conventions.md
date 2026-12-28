@@ -256,8 +256,32 @@ so that the PCs of the shop do not find it.
   like the preferences. It stays until it is charged or emptied.
 - **A sale of only examples is an example too,** and is deleted with them.
 
+## Receipts
+
+- **A receipt is not an invoice.** It never asks ARCA for anything, and it always has a notice that says so. The shop can
+  change its words, but not leave it empty.
+- **A design is a list of components.** Each type is in two files of `features/receipts/components`: its fields, and its view.
+  The editor makes the form from the fields. To add a type, add those files, its name in the texts and its line in
+  `components/index.ts`. The backend does not change.
+- **What shipped stays.** The shops have designs with the names of the types, the fields and the values, so none is renamed, taken
+  out nor given another meaning. A new field has an initial value that leaves the old designs as they were.
+- **A design never stops a receipt.** A field that is missing or cannot be has its initial value. A type that this version does not
+  know is kept and not shown. A component that fails is left out. What every receipt needs is added if it lacks, and a design that
+  cannot be read is replaced by that of the app.
+- **`internal/receipts/testdata` has a design of each format that shipped.** When a release adds to the format, add another file.
+  Never change those that are there.
+- **An image has its own event** (`receipt_image_added`), so that changing a text does not send the images again. It never changes.
+- **The design is one for all the PCs.** If two of them change it without seeing each other, the last one stays whole.
+- **The user chooses the order, not the exact place,** because a receipt grows with the products of the sale. The products, the
+  total and the notice are once in every receipt. The backend checks it too.
+- **`Receipt.svelte` draws it everywhere:** in the editor, in the sale and on the paper. So what is seen is what is printed.
+- **Everything that is printed goes in `shared/ui/Paper.svelte`,** which knows the width of the roll and the margins that the
+  printer cannot reach. The invoices use the same width.
+
 ## Invoices
 
+- **Charging does not invoice.** The user asks for the invoice from the sale, with "Ticket de ARCA". `lacksInvoice` marks in the
+  list the sales that have none.
 - **Selling never waits for ARCA.** Asking for an invoice only saves it as pending. `invoices.Office` sends it from
   the background, one at a time, and tries again while there is no internet or ARCA is down, which is common.
 - **A sale is invoiced once.** Its number is saved (`invoice_sent`) before it is sent. If the answer is lost, the
@@ -275,7 +299,7 @@ so that the PCs of the shop do not find it.
 - **There is no library for ARCA,** nor for the QR, on purpose: one that was tampered with could take the key and invoice for
   the shop. The signature (`internal/arca/cms.go`) uses only the standard library of Go, and the tests check it with openssl.
 - **Ayuda says what each option does** (`help` in the texts of `invoices`). Change it with the option.
-- **It prints with the dialog of Windows,** in the width of a ticket. What must not be printed has `print:hidden`.
+- **It prints with the dialog of Windows,** in the width of the roll that the receipt has. What must not be printed has `print:hidden`.
 
 ## Payments
 

@@ -24,6 +24,7 @@ it manages is `products`.
 |--------|-----------------|---------|----------|
 | Sales | What the shop sells, with its history | `internal/sales` | `features/sales` |
 | Invoices | The invoices of the sales, that ARCA (the tax agency) authorizes | `internal/invoices`, `internal/arca` | `features/invoices` |
+| Receipts | The design of the receipt that the customer takes, which is not an invoice | `internal/receipts` | `features/receipts` |
 | Payments | How the shop charges, and seeing the transfers arrive | `internal/payments`, `internal/mercadopago` | `features/payments` |
 | Inventory | The products, with their images and prices | `internal/products` | `features/inventory` |
 | Barcodes | What a barcode identifies, according to the internet | `internal/barcodes` | `features/inventory` |
@@ -138,6 +139,7 @@ Any of them can take another one out, or leave. Both go on with the data that th
 | `internal/merge` | How the data of two PCs are together, in a copy. No connections | `replication`, `products`, `variables`, `conflicts`, `events`, `formula`, `barcodes`, `database`, `store` |
 | `internal/network` | Finds the other PCs, links them and copies the events | `replication`, `merge`, `devices`, `products`, `variables`, `events`, `database`, `store` |
 | `internal/invoices` | What an invoice says, and sending it to ARCA from the background | `arca`, `secrets`, `sales`, `variables`, `events`, `database`, `store` |
+| `internal/receipts` | The design of the receipt of the customer, one for all the PCs | `events`, `store` |
 | `internal/arca` | Logs in to the web services of ARCA and asks them for invoices. No database. `arcatest` is an ARCA for the tests | nothing |
 | `internal/payments` | How the shop charges, and which transfer is of which sale | `mercadopago`, `secrets`, `events`, `database`, `store` |
 | `internal/mercadopago` | Reads which transfers arrived to an account. No database. `mercadopagotest` is a Mercado Pago for the tests | nothing |

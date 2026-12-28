@@ -11,6 +11,7 @@ import (
 
 	"pos/internal/database"
 	"pos/internal/excel"
+	"pos/internal/invoices"
 )
 
 var discardLogger = slog.New(slog.DiscardHandler)
@@ -24,7 +25,13 @@ func newDatabaseHandler(t *testing.T, path string) http.Handler {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return NewHandler(Dependencies{Logger: discardLogger, Database: connection, Excel: folder})
+	keyring, err := invoices.OpenKeyring(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	// It is not started, so it asks ARCA nothing.
+	office := invoices.NewOffice(connection, keyring, nil, discardLogger)
+	return NewHandler(Dependencies{Logger: discardLogger, Database: connection, Excel: folder, Invoices: office})
 }
 
 func checkResponse(t *testing.T, response *httptest.ResponseRecorder, wantStatus int, wantBody string) {

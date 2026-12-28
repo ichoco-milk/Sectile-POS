@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -126,6 +127,27 @@ func (s *shop) checkAuthorizedCount(want int) {
 	if got := s.server.Count(); got != want {
 		s.t.Errorf("ARCA authorized %d, want %d", got, want)
 	}
+}
+
+func TestTellsWhichSalesAreNotInvoiced(t *testing.T) {
+	s := newShop(t)
+	sold, invoiced, refused, cancelled := s.sell(), s.sell(), s.sell(), s.sell()
+	s.request(invoiced, anybody)
+	id := s.request(refused, anybody)
+	s.check(s.record(t.Context(), RejectedType, id, rejected{ID: id, Notes: []note{}}))
+	s.checkStatus(id, StatusRejected, 0)
+	s.check(sales.Cancel(t.Context(), s.db(), cancelled))
+	asked := []string{sold, invoiced, refused, cancelled, "other"}
+	check := func(want []string) {
+		t.Helper()
+		if got, err := s.ListNotInvoiced(t.Context(), s.db(), asked); err != nil || !slices.Equal(got, want) {
+			t.Errorf("got %q, %v; want %q", got, err, want)
+		}
+	}
+	// One that is waiting for ARCA counts as invoiced.
+	check([]string{sold, refused})
+	s.check(s.keyring.SetTest(false))
+	check(nil)
 }
 
 func TestASaleIsInvoiced(t *testing.T) {
@@ -407,6 +429,72 @@ func TestAnInvoiceThatNobodyWantsIsNotSent(t *testing.T) {
 	if again := s.request(sale, anybody); again == id {
 		t.Error("it cannot be asked for again")
 	}
+}
+
+// While this PC talks with ARCA, the user can still give up the invoice, until it has a number.
+func TestAnInvoiceThatIsGivenUpMeanwhileIsNotSent(t *testing.T) {
+	for name, giveUp := range map[string]func(s *shop, saleID, id string) error{
+		"discarded":      func(s *shop, _, id string) error { return s.Discard(t.Context(), s.db(), id) },
+		"sale cancelled": func(s *shop, saleID, _ string) error { return sales.Cancel(t.Context(), s.db(), saleID) },
+	} {
+		for _, operation := range []string{"Login", "FECompUltimoAutorizado"} {
+			t.Run(name+" during "+operation, func(t *testing.T) {
+				s := newShop(t)
+				sale := s.sell()
+				id := s.request(sale, anybody)
+				s.server.Fail = func(current string) *arcatest.Failure {
+					if current == operation {
+						s.check(giveUp(s, sale, id))
+					}
+					return nil
+				}
+				s.check(s.sendAll(t.Context()))
+				s.server.Fail = nil
+				s.check(s.sendAll(t.Context()))
+				s.checkStatus(id, StatusDiscarded, 0)
+				s.checkAuthorizedCount(0)
+			})
+		}
+	}
+}
+
+func TestAnInvoiceThatIsAskedForAgainMeanwhileIsSentOnce(t *testing.T) {
+	s := newShop(t)
+	sale := s.sell()
+	first := s.request(sale, anybody)
+	var second string
+	s.server.Fail = func(operation string) *arcatest.Failure {
+		if operation == "Login" {
+			s.check(s.Discard(t.Context(), s.db(), first))
+			second = s.request(sale, anybody)
+		}
+		return nil
+	}
+	s.check(s.sendAll(t.Context()))
+	s.check(s.sendAll(t.Context()))
+	s.checkStatus(first, StatusDiscarded, 0)
+	s.checkStatus(second, StatusAuthorized, 1)
+	s.checkAuthorizedCount(1)
+}
+
+func TestAnInvoiceThatCannotBeReadDoesNotStopTheOthers(t *testing.T) {
+	s := newShop(t)
+	unreadable := s.request(s.sell(), anybody)
+	_, err := s.db().ExecContext(t.Context(), "DROP TRIGGER events_do_not_change; UPDATE events SET data = json_set(data, '$.type', 'x') WHERE type = ?", RequestedType)
+	s.check(err)
+	// The other one is for the real environment.
+	s.check(s.keyring.SetTest(false))
+	request, err := s.keyring.NewRequest(false, issuer)
+	s.check(err)
+	certificate, err := s.server.Issue(request, time.Now().AddDate(2, 0, 0))
+	s.check(err)
+	s.check(s.keyring.SetCertificate(false, certificate, issuer.CUIT))
+	s.check(s.SetPointOfSale(t.Context(), s.db(), false, 5))
+	good := s.request(s.sell(), anybody)
+	if err := s.sendAll(t.Context()); err == nil || !strings.Contains(err.Error(), unreadable) {
+		t.Errorf("got %v, want that it says which one cannot be read", err)
+	}
+	s.checkStatus(good, StatusAuthorized, 1)
 }
 
 func TestTheOfficeSendsByItself(t *testing.T) {

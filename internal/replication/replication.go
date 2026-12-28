@@ -22,6 +22,7 @@ import (
 	"pos/internal/invoices"
 	"pos/internal/payments"
 	"pos/internal/products"
+	"pos/internal/receipts"
 	"pos/internal/sales"
 	"pos/internal/store"
 	"pos/internal/variables"
@@ -34,7 +35,7 @@ const (
 )
 
 // appliers are those of all the types of events that this version of the app knows.
-var appliers = slices.Concat(events.Appliers, devices.Appliers, invoices.Appliers, payments.Appliers, products.Appliers, sales.Appliers, variables.Appliers)
+var appliers = slices.Concat(events.Appliers, devices.Appliers, invoices.Appliers, payments.Appliers, products.Appliers, receipts.Appliers, sales.Appliers, variables.Appliers)
 
 // Run is the events of a PC from one opening of its database to the next.
 type Run struct {
@@ -286,6 +287,12 @@ func add(ctx context.Context, tx *statements, event events.Event) error {
 	if problem == nil {
 		return nil
 	}
+	return noteProblem(ctx, queries, event, problem, isWaiting)
+}
+
+// noteProblem keeps that an event was not applied, or not whole, to try it again once the app is updated or, if it is waiting,
+// once there are others.
+func noteProblem(ctx context.Context, queries *store.Queries, event events.Event, problem error, isWaiting bool) error {
 	slog.Warn("event not applied whole", "run", event.RunID, "number", event.Number, "type", event.Type, "error", problem)
 	return queries.CreateUnappliedEvent(ctx, store.CreateUnappliedEventParams{
 		RunID: event.RunID, Number: event.Number, Problem: problem.Error(), SchemaVersion: int64(database.SchemaVersion()), IsWaiting: isWaiting,
@@ -339,6 +346,12 @@ func applyWaiting(ctx context.Context, tx *statements) error {
 			isDone = false
 			if err := queries.DeleteUnappliedEvent(ctx, store.DeleteUnappliedEventParams{RunID: event.RunID, Number: event.Number}); err != nil {
 				return err
+			}
+			// As in add, it may have something that this version of the app does not know.
+			if problem := applier.Check(event); problem != nil {
+				if err := noteProblem(ctx, queries, event, problem, false); err != nil {
+					return err
+				}
 			}
 		}
 		if isDone {

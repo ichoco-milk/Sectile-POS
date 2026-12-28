@@ -55,6 +55,7 @@ export const sales = {
   count: (count: number) => (count === 1 ? '1 venta' : `${count} ventas`),
   andMore: (name: string, others: number) => `${name} y ${others} más`,
   cancelled: 'Anulada',
+  lacksInvoice: 'Sin facturar',
 
   sale: (ticket: string) => `Venta ${ticket}`,
   cancelledAt: (when: string) => `Anulada el ${when}`,

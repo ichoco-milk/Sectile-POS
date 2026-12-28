@@ -8,6 +8,7 @@ export const settings = {
   on: 'Activado',
   off: 'Desactivado',
   backup: 'Copia de seguridad',
+  receipt: 'Ticket del cliente',
   logs: 'Logs',
   addExamples: 'Agregar ejemplos',
   addExamplesQuestion: (count: number) => `¿Agregar ${count} productos de ejemplo?`,

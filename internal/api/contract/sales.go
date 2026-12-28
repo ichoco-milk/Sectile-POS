@@ -38,6 +38,8 @@ type SaleSummary struct {
 	ItemCount int64           `json:"itemCount"`
 	PaidCents int64           `json:"paidCents"`
 	Methods   []PaymentMethod `json:"methods"`
+	// LacksInvoice tells that this PC could still invoice it. It is always false in one that does not invoice.
+	LacksInvoice bool `json:"lacksInvoice"`
 }
 
 type Sale struct {

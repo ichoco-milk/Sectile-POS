@@ -177,7 +177,7 @@ test('invoices a sale for a customer with CUIT', async ({ page }) => {
     return route.fulfill({ json: { invoices } })
   })
   await page.goto(`/#/sales/sale?sale=${saleId}`)
-  await page.getByRole('button', { name: 'Facturar' }).click()
+  await page.getByRole('button', { name: 'Ticket de ARCA' }).click()
   const dialog = page.getByRole('dialog', { name: 'Facturar' })
   await dialog.getByText('Con CUIT').click()
   await page.keyboard.press('Enter')
@@ -188,7 +188,8 @@ test('invoices a sale for a customer with CUIT', async ({ page }) => {
   await page.keyboard.press('Enter')
   await expect(dialog).toBeHidden()
   await expect(page.getByRole('link', { name: /Factura B 00005-00000012/ })).toContainText('Autorizada')
-  await expect(page.getByRole('button', { name: 'Facturar' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Ticket de ARCA' })).toHaveCount(0)
+  await expect(page.getByRole('link', { name: 'Ver factura' })).toBeVisible()
   expect(customer).toEqual({ docType: 80, docNumber: 30500010912, condition: 1, name: 'Una SA', address: '' })
 })
 
@@ -234,6 +235,31 @@ test('lists the invoices, says what ARCA answers and sends them again', async ({
   await page.getByRole('link', { name: /ARCA la rechazó/ }).first().click()
   await expect(page.getByText('El DNI no existe')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Imprimir' })).toHaveCount(0)
+})
+
+test('an answer that comes late does not hide that it was authorized', async ({ page }) => {
+  await fakeInvoices(page, {})
+  const pending = { ...PAPER, status: 'pending', number: '', cae: '', qr: null }
+  let answers = 0
+  let sendLate = () => {}
+  let isLateSent = false
+  await page.route('**/api/invoices/one', async (route) => {
+    answers++
+    if (answers === 1) return route.fulfill({ json: pending })
+    if (answers > 2) return route.fulfill({ json: PAPER })
+    await new Promise<void>((resolve) => (sendLate = resolve))
+    await route.fulfill({ json: pending })
+    isLateSent = true
+  })
+  await page.goto('/#/invoices/invoice?invoice=one')
+  const paper = page.getByRole('article')
+  await expect(paper).toBeVisible()
+  // Hiding it would be for an instant, until the next answer.
+  await paper.evaluate((element) => (element.dataset.isSame = 'true'))
+  sendLate()
+  await expect.poll(() => isLateSent).toBe(true)
+  await page.waitForTimeout(300)
+  await expect(paper).toHaveAttribute('data-is-same', 'true')
 })
 
 test('prints only the paper, with what the law asks for', async ({ page }) => {

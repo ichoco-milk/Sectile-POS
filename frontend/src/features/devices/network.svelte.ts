@@ -1,5 +1,6 @@
 import { untrack } from 'svelte'
 import type { Device, NetworkResponse } from '$contract'
+import { newestAnswer } from '$shared/answers'
 import { i18n } from '$shared/i18n/i18n.svelte'
 import { poll } from '$shared/poll'
 import { getNetwork } from './api'
@@ -7,6 +8,7 @@ import { getNetwork } from './api'
 const POLL_MS = 2000
 
 let current = $state.raw<NetworkResponse>()
+const ask = newestAnswer()
 
 const missing = $derived(current?.devices.filter(({ isThis, status }) => !isThis && status !== 'connected') ?? [])
 
@@ -34,8 +36,10 @@ export const network = {
     return known.find((device) => device.id === id)?.name ?? i18n.t.devices.unknownDevice
   },
   async refresh() {
+    const isNewest = ask()
     // If it fails, the last answer is still the best one.
-    current = await getNetwork().catch(() => current)
+    const answer = await getNetwork().catch(() => undefined)
+    if (answer && isNewest()) current = answer
   },
 }
 

@@ -1,12 +1,12 @@
 <script lang="ts">
-  import { CircleCheckBig } from '@lucide/svelte'
+  import { CircleCheckBig, FileCheck, ReceiptText } from '@lucide/svelte'
   import type { Sale } from '$contract'
   import { getOverview } from '$features/invoices'
+  import { changeOf, paidOf } from '$features/payments'
   import { formatMoney } from '$shared/money'
   import { i18n } from '$shared/i18n/i18n.svelte'
   import { hrefTo, paths } from '$shared/routing/paths'
   import Button from '$shared/ui/Button.svelte'
-  import { changeOf, paidOf } from './payment'
 
   let { sale }: { sale: Sale } = $props()
 
@@ -14,10 +14,10 @@
   const change = $derived(changeOf(sale))
 
   // Who does not invoice with the app sees nothing about it.
-  let canInvoice = $state<boolean>()
+  let canInvoice = $state(false)
   getOverview().then(
     ({ isReady }) => (canInvoice = isReady),
-    () => (canInvoice = false),
+    () => {},
   )
 </script>
 
@@ -35,9 +35,20 @@
     <p class="text-6xl font-bold text-accent tabular-nums">{formatMoney(change)}</p>
   {/if}
 </div>
-<div class="mt-6 flex justify-center gap-3">
+<div class="mt-6 flex flex-wrap justify-center gap-3">
+  <Button
+    action="quick"
+    Icon={ReceiptText}
+    label={i18n.t.receipts.make}
+    href={hrefTo(paths.receipt, { sale: sale.id, from: 'sell' })}
+  />
   {#if canInvoice}
-    <Button action="quick" label={i18n.t.invoices.make} href={hrefTo(paths.sale, { sale: sale.id, invoice: 1 })} />
+    <Button
+      digit="5"
+      Icon={FileCheck}
+      label={i18n.t.invoices.make}
+      href={hrefTo(paths.sale, { sale: sale.id, invoice: 1 })}
+    />
   {/if}
-  <Button action={canInvoice === false ? 'quick' : undefined} label={t.seeSale} href={hrefTo(paths.sale, { sale: sale.id })} />
+  <Button digit="6" label={t.seeSale} href={hrefTo(paths.sale, { sale: sale.id })} />
 </div>

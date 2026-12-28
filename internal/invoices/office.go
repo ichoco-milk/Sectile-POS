@@ -120,7 +120,15 @@ func (o *Office) sendAll(ctx context.Context) error {
 			row, request, err = find(ctx, store.New(db), id)
 			return err
 		})
-		if err == nil && !failed[row.IsTest] {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		if err != nil {
+			// It says nothing about ARCA, nor about the other invoices.
+			failures = append(failures, fmt.Errorf("read invoice %s: %w", id, err))
+			continue
+		}
+		if !failed[row.IsTest] {
 			err = o.send(ctx, row, request)
 		}
 		if ctx.Err() != nil {
@@ -154,13 +162,44 @@ func (o *Office) use(ctx context.Context, run func(db *sql.DB) error) error {
 	return err
 }
 
-// record keeps what happened with an invoice, even if the app is being closed.
-func (o *Office) record(ctx context.Context, eventType, id string, data any) error {
+// save runs a transaction, even if the app is being closed.
+func (o *Office) save(ctx context.Context, run func(ctx context.Context, queries *store.Queries) error) error {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), saveTimeout)
 	defer cancel()
 	return o.use(ctx, func(db *sql.DB) error {
-		return events.InTransaction(ctx, db, func(queries *store.Queries) error { return record(ctx, queries, eventType, id, data) })
+		return events.InTransaction(ctx, db, func(queries *store.Queries) error { return run(ctx, queries) })
 	})
+}
+
+// record keeps what happened with an invoice.
+func (o *Office) record(ctx context.Context, eventType, id string, data any) error {
+	return o.save(ctx, func(ctx context.Context, queries *store.Queries) error {
+		return record(ctx, queries, eventType, id, data)
+	})
+}
+
+// recordSent writes down the number of an invoice that is about to go to ARCA. It returns false if it no longer has to: while
+// this PC was talking with ARCA, somebody may have discarded it or cancelled its sale. After this, it cannot be discarded.
+func (o *Office) recordSent(ctx context.Context, row store.Invoice, request requested, attempt sent) (isWanted bool, err error) {
+	err = o.save(ctx, func(ctx context.Context, queries *store.Queries) error {
+		current, _, err := find(ctx, queries, row.ID)
+		if err != nil || current.Status != string(StatusPending) {
+			return err
+		}
+		// If there was another attempt, ARCA may have it, and discarding it would not tell.
+		if current.Number == nil && !request.isCredit() {
+			err := checkSale(ctx, queries, row.SaleID)
+			if errors.Is(err, ErrSaleCancelled) {
+				return record(ctx, queries, DiscardedType, row.ID, discarded{ID: row.ID})
+			}
+			if err != nil && !errors.Is(err, sales.ErrNotFound) {
+				return err
+			}
+		}
+		isWanted = true
+		return record(ctx, queries, SentType, row.ID, attempt)
+	})
+	return isWanted, err
 }
 
 // send gets an invoice authorized, and never twice. Whether ARCA has it is only known when it answers, so before asking for
@@ -235,7 +274,7 @@ func (o *Office) sendWith(ctx context.Context, client *arca.Client, access arca.
 		// With the same number, ARCA cannot authorize it twice, even if what was sent before is still on its way.
 		if number != attempt.Number || attempt.Day != today {
 			attempt = sent{ID: row.ID, Attempt: attempt.Attempt + 1, Number: number, Day: today}
-			if err := o.record(ctx, SentType, row.ID, attempt); err != nil {
+			if isWanted, err := o.recordSent(ctx, row, request, attempt); err != nil || !isWanted {
 				return err
 			}
 		}

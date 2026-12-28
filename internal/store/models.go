@@ -168,6 +168,16 @@ type Product struct {
 	CreatedIn  *string
 }
 
+type ReceiptDesign struct {
+	ID     int64
+	Design string
+}
+
+type ReceiptImage struct {
+	ID      string
+	Content []byte
+}
+
 type ReplacedVersion struct {
 	RunID  string
 	Number int64

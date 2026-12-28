@@ -2,11 +2,13 @@ package replication
 
 import (
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -16,6 +18,7 @@ import (
 	"pos/internal/devices"
 	"pos/internal/payments"
 	"pos/internal/products"
+	"pos/internal/receipts"
 	"pos/internal/sales"
 	"pos/internal/store"
 	"pos/internal/variables"
@@ -152,6 +155,8 @@ var tables = map[string]string{
 	"stock_moves":       "SELECT * FROM stock_moves WHERE units <> 0 ORDER BY product_id",
 	"variables":         "SELECT * FROM variables ORDER BY id",
 	"payment_settings":  "SELECT * FROM payment_settings",
+	"receipt_design":    "SELECT * FROM receipt_design",
+	"receipt_images":    "SELECT * FROM receipt_images ORDER BY id",
 	"invoice_settings":  "SELECT * FROM invoice_settings",
 	"invoices":          "SELECT * FROM invoices ORDER BY id",
 	"devices":           "SELECT * FROM devices ORDER BY id",
@@ -299,4 +304,15 @@ func (p *pc) checkQuantity(id string, want int64) {
 	if product := p.product(id); product == nil || product.Quantity != want {
 		p.t.Errorf("%s: got %+v, want a quantity of %d", p.name, product, want)
 	}
+}
+
+const receiptImageID = "00000000-0000-4000-8000-000000000001"
+
+// newReceiptDesign has an image, and a type of component that this version does not know.
+func newReceiptDesign(word string) receipts.Design {
+	return receipts.Design{PaperWidthMM: 80, TextSize: receipts.SizeMedium, Components: []receipts.Component{
+		{ID: "a", Type: "image", Options: map[string]json.RawMessage{"image": json.RawMessage(`"` + receiptImageID + `"`)}},
+		{ID: "b", Type: "of_tomorrow", Options: map[string]json.RawMessage{"word": json.RawMessage(strconv.Quote(word))}},
+		{ID: "c", Type: "items"}, {ID: "d", Type: "total"}, {ID: "e", Type: "notice"},
+	}}
 }

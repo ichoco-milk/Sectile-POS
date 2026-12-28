@@ -401,6 +401,47 @@ func (q *Queries) ListInvoicesToCheck(ctx context.Context, arg ListInvoicesToChe
 	return items, nil
 }
 
+const listSalesWithoutInvoice = `-- name: ListSalesWithoutInvoice :many
+SELECT sales.id
+FROM json_each(CAST(?1 AS TEXT)) AS asked CROSS JOIN sales ON sales.id = asked.value
+WHERE sales.cancelled_at IS NULL AND sales.is_example = 0
+  AND EXISTS (SELECT 1 FROM payments WHERE payments.sale_id = sales.id AND payments.amount_cents > 0)
+  AND NOT EXISTS (
+      SELECT 1 FROM invoices
+      WHERE invoices.sale_id = sales.id AND invoices.is_test = ?2 AND invoices.credited_id IS NULL
+        AND invoices.status IN ('pending', 'authorized')
+  )
+`
+
+type ListSalesWithoutInvoiceParams struct {
+	SaleIds string
+	IsTest  bool
+}
+
+// Those of some sales that can be invoiced, and have no invoice that ARCA authorized or may still do.
+func (q *Queries) ListSalesWithoutInvoice(ctx context.Context, arg ListSalesWithoutInvoiceParams) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, listSalesWithoutInvoice, arg.SaleIds, arg.IsTest)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listUnfinishedInvoices = `-- name: ListUnfinishedInvoices :many
 SELECT invoices.id FROM invoices JOIN runs ON runs.id = invoices.run_id
 WHERE runs.device_id = CAST(?1 AS TEXT) AND status <> 'authorized'

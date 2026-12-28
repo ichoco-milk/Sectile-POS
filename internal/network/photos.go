@@ -36,8 +36,7 @@ func (p *photos) ask(ctx context.Context, s *session, out chan<- message) error 
 		p.missing = p.missing[1:]
 		if !p.unavailable[hash] && s.node.claimImage(hash) {
 			p.wanted = hash
-			out <- message{WantedImage: hash}
-			return nil
+			return put(ctx, out, message{WantedImage: hash})
 		}
 	}
 	return nil

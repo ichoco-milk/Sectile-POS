@@ -325,9 +325,20 @@ func (s *session) part(reason byeReason) {
 	}
 }
 
-// run has one goroutine that reads and one that writes, and does the rest in this one. This one is never waiting for the
+// put leaves a message to be written, unless the session ends before there is room for it.
+func put(ctx context.Context, out chan<- message, sent message) error {
+	select {
+	case out <- sent:
+		return nil
+	case <-ctx.Done():
+		return context.Cause(ctx)
+	}
+}
+
+// run has one goroutine that reads and one that writes, and does the rest in this one. This one does not wait for the
 // other PC to read, or both could be waiting for each other: there is always room in out, because no more than one
-// batch and one photo are on their way in each direction.
+// batch and one photo are on their way in each direction. If the other PC does not respect that, put waits until it reads or
+// the session ends.
 func (s *session) run(ctx context.Context) error {
 	in, out := make(chan message), make(chan message, 16)
 	readerEnded, writerEnded := make(chan struct{}), make(chan struct{})
@@ -354,7 +365,9 @@ func (s *session) run(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	out <- message{Have: own}
+	if err := put(ctx, out, message{Have: own}); err != nil {
+		return err
+	}
 	leaving := s.node.leaving
 	compare := time.NewTicker(s.node.timing.compare)
 	defer compare.Stop()
@@ -369,7 +382,9 @@ func (s *session) run(ctx context.Context) error {
 			}
 		}
 		if farewell == byeRemoved || farewell != "" && s.progress != nil && s.sent == nil {
-			out <- message{Bye: farewell}
+			if err := put(ctx, out, message{Bye: farewell}); err != nil {
+				return err
+			}
 			close(out)
 			<-writerEnded
 			// Closing with something that was not read would lose the goodbye.
@@ -396,7 +411,9 @@ func (s *session) run(ctx context.Context) error {
 			if err != nil {
 				return failure(ctx, err)
 			}
-			out <- message{Digest: &digest}
+			if err := put(ctx, out, message{Digest: &digest}); err != nil {
+				return err
+			}
 		case received := <-in:
 			if err := s.receive(ctx, received, out); err != nil {
 				return failure(ctx, err)
@@ -479,8 +496,7 @@ func (s *session) send(ctx context.Context, out chan<- message) error {
 	}
 	if len(batch.Events) > 0 {
 		s.sent, s.sentUpTo = &batch, position
-		out <- message{Batch: newBatchMessage(batch)}
-		return nil
+		return put(ctx, out, message{Batch: newBatchMessage(batch)})
 	}
 	if err := s.reach(ctx, position); err != nil {
 		return err
@@ -518,7 +534,9 @@ func (s *session) receive(ctx context.Context, received message, out chan<- mess
 			return err
 		}
 		s.progress.Add(batch)
-		out <- message{Saved: saved}
+		if err := put(ctx, out, message{Saved: saved}); err != nil {
+			return err
+		}
 		s.count(0, -int64(len(batch.Events)))
 		s.photos.isStale.Store(true)
 		s.node.arrived()
@@ -539,7 +557,7 @@ func (s *session) receive(ctx context.Context, received message, out chan<- mess
 		if err != nil && !errors.Is(err, products.ErrNoImage) {
 			return err
 		}
-		out <- message{Image: &imageMessage{Hash: received.WantedImage, Content: image.Content}}
+		return put(ctx, out, message{Image: &imageMessage{Hash: received.WantedImage, Content: image.Content}})
 	case received.Image != nil:
 		return s.photos.receive(ctx, s, *received.Image)
 	case received.Digest != nil:

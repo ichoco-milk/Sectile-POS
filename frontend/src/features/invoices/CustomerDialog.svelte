@@ -101,7 +101,7 @@
   }
 </script>
 
-<Dialog bind:this={dialog} title={t.make}>
+<Dialog bind:this={dialog} title={t.confirm}>
   <form
     id={formId}
     bind:this={form}
@@ -149,6 +149,6 @@
   </form>
   {#snippet actions()}
     <Button action="leaveForm" label={i18n.t.common.cancel} onclick={() => dialog.close()} />
-    <Button primary digit="3" submits={formId} label={t.make} />
+    <Button primary digit="3" submits={formId} label={t.confirm} />
   {/snippet}
 </Dialog>

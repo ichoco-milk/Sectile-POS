@@ -19,6 +19,10 @@ export const formatDay = (day: string) => format(new Date(`${day}T12:00`), { dat
 export const formatShortDay = (day: string) =>
   format(new Date(`${day}T12:00`), { day: '2-digit', month: '2-digit', year: 'numeric' })
 
+/** Writes a moment as in "25/12/2026 18:37". */
+export const formatShortMoment = (time: string) =>
+  `${format(new Date(time), { day: '2-digit', month: '2-digit', year: 'numeric' })} ${formatTime(time)}`
+
 const UNITS: [Intl.RelativeTimeFormatUnit, number][] = [
   ['day', 24 * 60 * 60 * 1000],
   ['hour', 60 * 60 * 1000],

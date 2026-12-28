@@ -5,15 +5,17 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"slices"
 
 	"pos/internal/api/contract"
+	"pos/internal/invoices"
 	"pos/internal/payments"
 	"pos/internal/sales"
 )
 
 const maxSaleBytes = 1 << 20
 
-func handleListSales(logger *slog.Logger) databaseHandler {
+func handleListSales(logger *slog.Logger, office *invoices.Office) databaseHandler {
 	return func(w http.ResponseWriter, r *http.Request, db *sql.DB) {
 		page, err := requestedPage(r)
 		if err != nil {
@@ -25,11 +27,20 @@ func handleListSales(logger *slog.Logger) databaseHandler {
 			writeSaleError(w, logger, err)
 			return
 		}
-		writeJSON(w, http.StatusOK, newSalesResponse(day))
+		ids := make([]string, len(day.Sales))
+		for i, sale := range day.Sales {
+			ids[i] = sale.ID
+		}
+		notInvoiced, err := office.ListNotInvoiced(r.Context(), db, ids)
+		if err != nil {
+			writeDatabaseUnavailable(w, logger, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, newSalesResponse(day, notInvoiced))
 	}
 }
 
-func newSalesResponse(day sales.Day) contract.SalesResponse {
+func newSalesResponse(day sales.Day, notInvoiced []string) contract.SalesResponse {
 	response := contract.SalesResponse{
 		Day:         day.Date,
 		PreviousDay: day.Previous,
@@ -49,14 +60,15 @@ func newSalesResponse(day sales.Day) contract.SalesResponse {
 			methods[j] = contract.PaymentMethod(method)
 		}
 		response.Sales[i] = contract.SaleSummary{
-			ID:          sale.ID,
-			Ticket:      sale.Ticket,
-			SoldAt:      sale.SoldAt,
-			IsCancelled: sale.IsCancelled,
-			FirstItem:   sale.FirstItem,
-			ItemCount:   sale.ItemCount,
-			PaidCents:   sale.PaidCents,
-			Methods:     methods,
+			ID:           sale.ID,
+			Ticket:       sale.Ticket,
+			SoldAt:       sale.SoldAt,
+			IsCancelled:  sale.IsCancelled,
+			FirstItem:    sale.FirstItem,
+			ItemCount:    sale.ItemCount,
+			PaidCents:    sale.PaidCents,
+			Methods:      methods,
+			LacksInvoice: slices.Contains(notInvoiced, sale.ID),
 		}
 	}
 	return response

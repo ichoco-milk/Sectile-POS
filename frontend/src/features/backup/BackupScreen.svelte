@@ -2,6 +2,7 @@
   import { Folder } from '@lucide/svelte'
   import type { BackupCopy, BackupResponse } from '$contract'
   import { network } from '$features/devices'
+  import { newestAnswer } from '$shared/answers'
   import { damage } from '$shared/api/damage.svelte'
   import { chooseFolder, hasAppWindow } from '$shared/appWindow'
   import { formatMoment } from '$shared/dates'
@@ -41,11 +42,17 @@
 
   const showCopies = (folder: string) => (copies = { folder, list: getCopies(folder) })
 
+  const ask = newestAnswer()
+
   async function loadBackup() {
+    const isNewest = ask()
     try {
-      backup = await getBackup()
+      const loaded = await getBackup()
+      if (!isNewest()) return
+      backup = loaded
       backupError = undefined
     } catch (cause) {
+      if (!isNewest()) return
       backup = undefined
       backupError = cause
     }

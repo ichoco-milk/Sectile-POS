@@ -6,6 +6,7 @@
     Moon,
     PackageMinus,
     PackagePlus,
+    ReceiptText,
     ScrollText,
     Sun,
   } from '@lucide/svelte'
@@ -67,6 +68,7 @@
       onclick: () => (developerMode.isOn = !developerMode.isOn),
     },
     { digits: ['4'], label: t.backup, Icon: DatabaseBackup, tone: 'pink', href: hrefTo(paths.backup) },
+    { digits: ['5'], label: t.receipt, Icon: ReceiptText, tone: 'green', href: hrefTo(paths.receiptSettings) },
     ...(developerMode.isOn ? developerOptions : []),
   ])
 </script>

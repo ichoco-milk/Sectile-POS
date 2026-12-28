@@ -35,7 +35,7 @@
   /* Around what the camera sees, in both themes. */
   --color-camera: #000000;
   --color-on-camera: #ffffff;
-  /* An invoice, which is printed, in both themes. */
+  /* What is printed, in both themes. */
   --color-paper: #ffffff;
   --color-on-paper: #000000;
   /* To tell the options of a menu apart at a glance. */
@@ -72,6 +72,11 @@
       transform: translateX(300%);
     }
   }
+}
+
+/* Those of the paper are in shared/ui/Paper.svelte. The ones of the browser would not leave room for a narrow roll. */
+@page {
+  margin: 0;
 }
 
 @layer base {

@@ -39,7 +39,7 @@ func TestSaleLifecycle(t *testing.T) {
 
 	day := `{"day":"` + time.Now().Format(time.DateOnly) + `","previousDay":"","nextDay":"",`
 	summary := `"sales":[{"id":"` + saleID + `","ticket":"A-0001","soldAt":` + string(soldAt)
-	const end = `"firstItem":"Yerba","itemCount":1,"paidCents":31000,"methods":["cash"]}],"page":1,"pageCount":1}`
+	const end = `"firstItem":"Yerba","itemCount":1,"paidCents":31000,"methods":["cash"],"lacksInvoice":false}],"page":1,"pageCount":1}`
 	checkResponse(t, send(handler, http.MethodGet, "/api/sales?page=9", ""), http.StatusOK,
 		day+`"saleCount":1,"totals":[{"method":"cash","amountCents":31000}],`+summary+`,"isCancelled":false,`+end)
 

@@ -2,6 +2,7 @@ package rebuild
 
 import (
 	"database/sql"
+	"encoding/json"
 	"fmt"
 	"log/slog"
 	"os"
@@ -21,6 +22,7 @@ import (
 	"pos/internal/invoices"
 	"pos/internal/payments"
 	"pos/internal/products"
+	"pos/internal/receipts"
 	"pos/internal/replication"
 	"pos/internal/sales"
 	"pos/internal/store"
@@ -219,6 +221,13 @@ func (p *pc) invoice(saleID string) {
 	p.t.Fatal("the invoice was not authorized")
 }
 
+const receiptImageID = "00000000-0000-4000-8000-000000000001"
+
+var receiptDesign = receipts.Design{PaperWidthMM: 58, TextSize: receipts.SizeSmall, Components: []receipts.Component{
+	{ID: "a", Type: "image", Options: map[string]json.RawMessage{"image": json.RawMessage(`"` + receiptImageID + `"`)}},
+	{ID: "b", Type: "items"}, {ID: "c", Type: "total"}, {ID: "d", Type: "notice"},
+}}
+
 // fill leaves something in every table.
 func (p *pc) fill() (productID string) {
 	p.t.Helper()
@@ -231,6 +240,7 @@ func (p *pc) fill() (productID string) {
 	p.check(err)
 	p.check(sales.Cancel(ctx, p.db(), p.sell(productID, other)))
 	p.invoice(p.sell(productID))
+	p.check(receipts.Save(ctx, p.db(), receiptDesign, map[string][]byte{receiptImageID: photoOf("logo").Content}))
 	p.check(products.CreateExamples(ctx, p.db(), 2))
 	var example string
 	p.check(p.db().QueryRowContext(ctx, "SELECT id FROM products WHERE is_example = 1").Scan(&example))
@@ -322,6 +332,22 @@ func TestTheAppWorksWhileTheTablesAreMadeAgain(t *testing.T) {
 	}
 	if sold < 510 {
 		t.Errorf("only %d sales were made meanwhile", sold-500)
+	}
+}
+
+// Whoever calls it waits longer after a failure, so it cannot look as if there had been nothing to do.
+func TestAFailureAtTheEndIsNotHidden(t *testing.T) {
+	p := newPC(t)
+	id := p.createProduct("Goma", nil)
+	p.askForAll()
+	p.exec("DROP TABLE backup_folder")
+	for range 2 {
+		if _, err := IfNeeded(t.Context(), p.connection); err == nil {
+			t.Fatal("got no error")
+		}
+		if product, err := products.Get(t.Context(), p.db(), id); err != nil || product.Quantity != 100 {
+			t.Errorf("got %+v, %v, want the database as it was", product, err)
+		}
 	}
 }
 

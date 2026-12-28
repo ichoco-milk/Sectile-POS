@@ -212,6 +212,24 @@ func (o *Office) ListOfSale(ctx context.Context, db *sql.DB, saleID string) ([]S
 	return o.newSummaries(rows), nil
 }
 
+// ListNotInvoiced returns those of some sales that this PC could still invoice, or none if it does not invoice.
+func (o *Office) ListNotInvoiced(ctx context.Context, db *sql.DB, saleIDs []string) ([]string, error) {
+	isTest := o.keyring.IsTest()
+	settings, err := GetSettings(ctx, db)
+	if err != nil || !isReady(settings, o.keyring.State(isTest)) {
+		return nil, err
+	}
+	asked, err := json.Marshal(saleIDs)
+	if err != nil {
+		return nil, fmt.Errorf("encode the IDs of the sales: %w", err)
+	}
+	ids, err := store.New(db).ListSalesWithoutInvoice(ctx, store.ListSalesWithoutInvoiceParams{SaleIds: string(asked), IsTest: isTest})
+	if err != nil {
+		return nil, fmt.Errorf("list the sales without an invoice: %w", err)
+	}
+	return ids, nil
+}
+
 func (o *Office) newSummaries(rows []store.ListedInvoice) []Summary {
 	list := make([]Summary, len(rows))
 	for i, row := range rows {

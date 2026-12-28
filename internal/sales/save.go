@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"slices"
 	"time"
 	"unicode/utf8"
 
@@ -98,6 +99,9 @@ func checkPayments(list []Payment, total int64) error {
 		left -= payment.AmountCents
 		if id := payment.TransferID; id != nil && (payment.Method != payments.MethodTransfer || *id == "" || len(*id) > maxTransferIDBytes) {
 			return fmt.Errorf("%w: payment %d cannot have the transfer %q", ErrInvalid, i, *id)
+		}
+		if id := payment.TransferID; id != nil && slices.ContainsFunc(list[:i], func(other Payment) bool { return other.TransferID != nil && *other.TransferID == *id }) {
+			return fmt.Errorf("%w: payment %d has the same transfer as another one", ErrInvalid, i)
 		}
 		switch payment.Method {
 		case payments.MethodCash:
